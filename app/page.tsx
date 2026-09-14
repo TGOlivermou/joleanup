@@ -63,7 +63,6 @@ function AppearanceSettings({custom,setCustom,chooseTheme}:{custom:CustomPalette
   <div className="palette-actions"><button onClick={()=>setCustom(v=>({...v,active:true}))}>Aplicar minha paleta</button><button onClick={()=>chooseTheme("pink")}>Restaurar Jolean Pink</button></div>
  </div><aside className="panel presets"><div className="panel-title"><div><h2>Paletas oficiais</h2><p>Comece com uma combinação pronta.</p></div></div>{(Object.keys(themes) as ThemeKey[]).map(k=><button key={k} onClick={()=>chooseTheme(k)}><span style={{background:themes[k].accent}}/><div><strong>{themes[k].name}</strong><small>Contraste validado</small></div><ChevronRight size={17}/></button>)}</aside></section>
  <section className="panel shared-settings"><div><strong>Configurações compartilhadas</strong><span>Marca da empresa, usuários, segurança e integrações valem para os dois modos.</span></div><div><strong>Preferências individuais</strong><span>Paleta, tema e densidade pertencem somente a este usuário.</span></div></section></>}
-}
 
 function ColorField({label,value,onChange}:{label:string;value:string;onChange:(v:string)=>void}){return <label className="color-field"><span>{label}</span><div><input type="color" value={value} onChange={e=>onChange(e.target.value)}/><code>{value.toUpperCase()}</code></div></label>}
 

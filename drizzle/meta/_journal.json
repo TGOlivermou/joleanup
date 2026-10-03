@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1791044299562,
+      "tag": "0000_curvy_red_ghost",
+      "breakpoints": true
+    }
+  ]
 }

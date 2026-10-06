@@ -28,7 +28,7 @@ export default function Shopee(){
    if(!r.ok){
     const messages:Record<string,string>={access_token_expired:'O token expirou. Autorize a loja novamente para continuar; a renovação automática será a próxima etapa.',sync_cooldown:'Aguarde 30 segundos entre consultas.',shop_not_connected:'Essa loja não está autorizada nesta conta.'};
     const detail=data.diagnostic;
-    const stageNames:Record<string,string>={token_decryption:'leitura segura do token',shop_request:'conexão com a Shopee',shop_response:'resposta da Shopee',shop_validation:'validação dos dados recebidos',shop_storage:'gravação dos dados'};
+    const stageNames:Record<string,string>={token_decryption:'leitura segura do token',shop_signing:'assinatura da requisição',shop_request:'conexão com a Shopee',shop_response:'resposta da Shopee',shop_validation:'validação dos dados recebidos',shop_storage:'gravação dos dados'};
     setSyncMessage(messages[data.error||'']||`A consulta falhou${detail?.stage?' na etapa: '+(stageNames[detail.stage]||detail.stage):''}${detail?.reason?' · '+detail.reason:''}${!detail&&data.error?' · '+data.error:''}${data.diagnostic?.upstreamError?' · '+data.diagnostic.upstreamError:''}${data.diagnostic?.httpStatus?' · HTTP '+data.diagnostic.httpStatus:''}. Nenhum dado anterior foi substituído.`);return;
    }
    await load();setSyncMessage('Dados da loja consultados na Shopee e salvos no JoleanUP.');

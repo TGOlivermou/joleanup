@@ -7,6 +7,7 @@ import {decryptSecret,sign} from '@/lib/shopee/crypto';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
 import {basicShopInfo,shopInfoUrl,shopInfoSigningBase} from '@/lib/shopee/shop';
 import {tokenDiagnostic} from '@/lib/shopee/diagnostic';
+import {fetchShopInfo,requestFailureReason} from '@/lib/shopee/transport';
 export async function POST(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);
  if(!sameOrigin(request))return json({error:'invalid_origin'},403);
@@ -25,10 +26,11 @@ export async function POST(request:Request){
  try{
   const tokens=await decryptSecret(c.master!,connection.tokensCiphertext,`${user.userId}:sandbox:${shopId}`) as {access_token?:unknown};
   if(!tokens||typeof tokens.access_token!=='string'||!tokens.access_token)throw Error();
-  stage='shop_request';
+  stage='shop_signing';
   const timestamp=Math.floor(Date.now()/1000);
   const endpoint=shopInfoUrl(c.partnerId,shopId,tokens.access_token,timestamp,await sign(c.secret!,shopInfoSigningBase(c.partnerId,shopId,tokens.access_token,timestamp)));
-  const response=await fetch(endpoint,{method:'GET',signal:AbortSignal.timeout(15000),redirect:'error'});
+  stage='shop_request';
+  const response=await fetchShopInfo(endpoint);
   httpStatus=response.status;
   stage='shop_response';
   let body:unknown;try{body=await response.json()}catch{return json({error:'shopee_shop_query_failed',diagnostic:{stage,httpStatus:response.status,responseFormat:'non_json'}},502)}
@@ -43,7 +45,7 @@ export async function POST(request:Request){
   await db.insert(shopeeShopProfiles).values({connectionId:connection.id,...profile}).onConflictDoUpdate({target:shopeeShopProfiles.connectionId,set:profile});
   return json({shopId,...profile});
  }catch(error){
-  const reason=stage==='shop_request'?(error instanceof Error&&['TimeoutError','AbortError'].includes(error.name)?'request_timeout':'request_failed'):stage==='token_decryption'?'credential_decryption_failed':stage==='shop_validation'?'unexpected_response':stage==='shop_storage'?'storage_failed':'processing_failed';
+  const reason=stage==='shop_request'?requestFailureReason(error):stage==='shop_signing'?'signing_failed':stage==='token_decryption'?'credential_decryption_failed':stage==='shop_validation'?'unexpected_response':stage==='shop_storage'?'storage_failed':'processing_failed';
   const diagnostic={stage,reason,...(httpStatus!==undefined?{httpStatus}:{}),...(stage==='shop_validation'?{shape}:{})};
   console.error('shopee_shop_sync_failed',JSON.stringify(diagnostic));
   return json({error:'shop_sync_failed',diagnostic},502);

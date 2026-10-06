@@ -11,8 +11,8 @@ export async function GET(request:Request){
  if(!attempts.length)return json({error:'expired_or_used_state'},400);
  let stage='token_request';
  try{
- const path='/api/v2/auth/token/get',timestamp=Math.floor(now/1000);
- const endpoint=new URL('https://partner.test-stable.shopeemobile.com'+path);
+ const path='/api/v2/auth/token/get',timestamp=Math.floor(Date.now()/1000);
+ const endpoint=new URL('https://openplatform.sandbox.test-stable.shopee.sg'+path);
  endpoint.search=new URLSearchParams({partner_id:String(c.partnerId),timestamp:String(timestamp),sign:await sign(c.secret!,`${c.partnerId}${path}${timestamp}`)}).toString();
  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({partner_id:c.partnerId,shop_id:shopId,code}),signal:AbortSignal.timeout(15000)});
  stage='token_response';

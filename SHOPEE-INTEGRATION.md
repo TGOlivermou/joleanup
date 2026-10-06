@@ -28,3 +28,6 @@ The previous BR-specific `open.test-stable.shopee.com.br` hostname failed with N
 ## Safe token-exchange diagnostic
 
 Failed callback responses now include upstream HTTP status, stage, response format and booleans indicating required token fields. Only allowlisted error identifiers are shown. Upstream messages, raw bodies, authorization codes, signatures, request URLs and token values are never included in this diagnostic. Unknown error values are replaced with a redacted marker. Actual failure cause is still pending a new authorization attempt.
+# Sandbox token endpoint investigation
+
+The token exchange now targets `https://openplatform.sandbox.test-stable.shopee.sg/api/v2/auth/token/get` instead of the legacy partner test host. Authorization continues to use the working Sandbox authorization page. HMAC still signs partner ID + API path + Unix timestamp using the stored Partner Key. Existing credentials are retained. Local signing and build checks cannot confirm acceptance by Shopee; a fresh authorization is required to validate this endpoint hypothesis after the previous `error_sign` response.

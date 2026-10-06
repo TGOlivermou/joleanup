@@ -1,0 +1,22 @@
+import {getChatGPTUser} from '@/app/chatgpt-auth';import {getDb} from '@/db';import {shopeeOAuthAttempts,shopeeConnections} from '@/db/schema';
+import {and,eq,gt,isNull} from 'drizzle-orm';import {config,json,ORIGIN} from '@/lib/shopee/server';import {digest,encryptTokens,sign} from '@/lib/shopee/crypto';
+export async function GET(request:Request){
+ const user=await getChatGPTUser();if(!user)return json({error:'authenticated_session_required'},401);
+ const url=new URL(request.url),state=url.searchParams.get('state'),code=url.searchParams.get('code'),shopId=Number(url.searchParams.get('shop_id'));
+ if(!state||state.length>256||!code||code.length>4096||!Number.isSafeInteger(shopId)||shopId<=0)return json({error:'invalid_callback'},400);
+ const c=config();if(!c.ready)return json({error:'server_configuration_pending'},503);
+ const db=getDb(),now=Date.now();
+ const attempts=await db.update(shopeeOAuthAttempts).set({consumedAt:now}).where(and(eq(shopeeOAuthAttempts.stateHash,await digest(state)),eq(shopeeOAuthAttempts.actorId,user.userId),gt(shopeeOAuthAttempts.expiresAt,now),isNull(shopeeOAuthAttempts.consumedAt))).returning({stateHash:shopeeOAuthAttempts.stateHash});
+ if(!attempts.length)return json({error:'expired_or_used_state'},400);
+ try{
+ const path='/api/v2/auth/token/get',timestamp=Math.floor(now/1000);
+ const endpoint=new URL('https://partner.test-stable.shopeemobile.com'+path);
+ endpoint.search=new URLSearchParams({partner_id:String(c.partnerId),timestamp:String(timestamp),sign:await sign(c.secret!,`${c.partnerId}${path}${timestamp}`)}).toString();
+ const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({partner_id:c.partnerId,shop_id:shopId,code}),signal:AbortSignal.timeout(15000)});
+ const data=await response.json() as {error?:string;access_token?:string;refresh_token?:string;expire_in?:number};
+ if(!response.ok||data.error||!data.access_token||!data.refresh_token||!Number.isFinite(data.expire_in)||data.expire_in!<=0)return json({error:'shopee_token_exchange_failed',retry:'Start a new authorization.'},502);
+ const tokensCiphertext=await encryptTokens(c.master!,{access_token:data.access_token,refresh_token:data.refresh_token},`${user.userId}:sandbox:${shopId}`),updatedAt=new Date().toISOString(),accessExpiresAt=now+data.expire_in!*1000;
+ await db.insert(shopeeConnections).values({id:crypto.randomUUID(),actorId:user.userId,environment:'sandbox',partnerId:c.partnerId,shopId,tokensCiphertext,accessExpiresAt,updatedAt}).onConflictDoUpdate({target:[shopeeConnections.actorId,shopeeConnections.environment,shopeeConnections.shopId],set:{tokensCiphertext,accessExpiresAt,updatedAt,partnerId:c.partnerId}});
+ return new Response(null,{status:303,headers:{Location:ORIGIN+'/integrations/shopee?result=connected','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+ }catch{return json({error:'connection_failed',retry:'Start a new authorization.'},502)}
+}

@@ -8,6 +8,13 @@
       "when": 1791044299562,
       "tag": "0000_curvy_red_ghost",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1791295085793,
+      "tag": "0001_watery_thundra",
+      "breakpoints": true
     }
   ]
 }

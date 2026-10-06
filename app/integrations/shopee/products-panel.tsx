@@ -1,0 +1,31 @@
+'use client';
+import {useEffect,useState} from 'react';
+type Shop={shopId:number;shopName:string|null;syncedAt:string|null};
+type Product={itemId:number;name:string;sku:string|null;status:string|null;currency:string|null;priceMin:number|null;priceMax:number|null;totalStock:number|null;hasModels:boolean;syncedAt:string};
+type Catalog={products:Product[];total:number;hasMore:boolean;run:{hasNext:boolean;importedInRun:number;totalReported:number|null;syncedAt:string|null}|null};
+export default function ProductsPanel({shops}:{shops:Shop[]}){
+ const [shopId,setShopId]=useState(shops[0]?.shopId||0),[catalog,setCatalog]=useState<Catalog|null>(null),[offset,setOffset]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ async function load(id:number,pageOffset:number){const r=await fetch(`/api/integrations/shopee/products?shopId=${id}&offset=${pageOffset}`,{cache:'no-store'});if(!r.ok)throw Error();setCatalog(await r.json() as Catalog)}
+ useEffect(()=>{let cancelled=false;setCatalog(null);setMessage('');fetch(`/api/integrations/shopee/products?shopId=${shopId}&offset=${offset}`,{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();const data=await r.json() as Catalog;if(!cancelled)setCatalog(data)}).catch(()=>{if(!cancelled)setMessage('Não foi possível carregar o catálogo salvo. Atualize a página.')});return()=>{cancelled=true}},[shopId,offset]);
+ async function importPage(restart:boolean){
+  if(busy)return;setBusy(true);setMessage('Consultando os produtos na Shopee…');
+  try{
+   const r=await fetch('/api/integrations/shopee/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shopId,restart})});
+   const data=await r.json() as {error?:string;received?:number;hasNext?:boolean;importedInRun?:number;diagnostic?:{stage?:string;reason?:string;api?:{reason?:string;upstreamError?:string;httpStatus?:number}}};
+   if(!r.ok){const errors:Record<string,string>={access_token_expired:'O token expirou. Autorize a loja novamente para continuar.',import_busy:'Uma consulta está em andamento. Aguarde alguns segundos.',import_complete:'Esta leitura já terminou. Use Atualizar catálogo para começar outra.',server_configuration_pending:'A configuração da conexão precisa de revisão.'};
+    const d=data.diagnostic;setMessage(errors[data.error||'']||`A importação falhou${d?.stage?' · '+d.stage:''}${d?.reason?' · '+d.reason:''}${d?.api?.reason?' · '+d.api.reason:''}${d?.api?.upstreamError?' · '+d.api.upstreamError:''}${d?.api?.httpStatus?' · HTTP '+d.api.httpStatus:''}. As páginas anteriores continuam salvas.`);return;
+   }
+   await load(shopId,offset);
+   setMessage(data.received===0&&data.importedInRun===0?'Nenhum produto ativo foi encontrado nesta loja de teste.':`${data.received} produto(s) importado(s) nesta página. ${data.importedInRun} nesta leitura.${data.hasNext?' Clique em Continuar importação para buscar a próxima página.':' Leitura concluída.'}`);
+  }catch{setMessage('Não foi possível confirmar o resultado. Atualize a página para conferir o catálogo e o andamento salvo.')}finally{setBusy(false)}
+ }
+ function price(p:Product){if(!p.currency||p.priceMin===null)return 'Não informado';try{const format=(v:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:p.currency!}).format(v);return p.priceMax!==null&&p.priceMax!==p.priceMin?`${format(p.priceMin)} – ${format(p.priceMax)}`:format(p.priceMin)}catch{return `${p.priceMin} ${p.currency}`}}
+ if(!shops.length)return null;
+ return <section className='shopee-card shopee-catalog'><p className='shopee-eyebrow'>ETAPA 4 · PRODUTOS</p><h2>Catálogo Shopee de teste</h2><p className='shopee-help'>Importe os dados básicos dos produtos ativos em páginas de até 20 itens. Esta consulta não altera anúncios, preços ou estoque na Shopee.</p>{shops.length>1&&<><label htmlFor='catalog-shop'>Loja</label><select id='catalog-shop' value={shopId} disabled={busy} onChange={e=>{setShopId(Number(e.target.value));setOffset(0)}}>{shops.map(s=><option key={s.shopId} value={s.shopId}>{s.shopName||`Loja ${s.shopId}`}</option>)}</select></>}
+ <div className='shopee-catalog-actions'><button className='shopee-button primary' disabled={busy||!catalog||!shops.find(s=>s.shopId===shopId)?.syncedAt} onClick={()=>importPage(true)}>{busy?'Consultando…':catalog?.run?.syncedAt?'Atualizar catálogo desde o início':'Importar produtos ativos'}</button>{catalog?.run?.hasNext&&<button className='shopee-button secondary' disabled={busy} onClick={()=>importPage(false)}>Continuar importação</button>}</div>
+ <p className='shopee-message' role='status' aria-live='polite'>{message}</p>
+ {catalog&&<><p className='shopee-help'><strong>{catalog.total} produtos salvos</strong>{catalog.run?.syncedAt&&` · Última página importada: ${new Date(catalog.run.syncedAt).toLocaleString('pt-BR')}`}</p>{catalog.run?.hasNext&&<p className='shopee-warning'>Importação parcial: {catalog.run.importedInRun} produtos nesta leitura{catalog.run.totalReported!==null?` de ${catalog.run.totalReported} informados pela Shopee`:''}. Há mais páginas para consultar.</p>}
+ {catalog.products.length?<div className='shopee-table-wrap'><table className='shopee-product-table'><thead><tr><th>Produto / ID</th><th>SKU</th><th>Preço informado</th><th>Estoque total informado</th><th>Situação</th></tr></thead><tbody>{catalog.products.map(p=><tr key={p.itemId}><td><strong>{p.name}</strong><small>{p.itemId}{p.hasModels?' · Com variações':''}</small></td><td>{p.sku||'—'}</td><td>{price(p)}</td><td>{p.totalStock??'Não informado'}</td><td>{p.status||'Não informada'}</td></tr>)}</tbody></table></div>:<p className='shopee-help'>{catalog.run?.syncedAt?'Nenhum produto salvo. O Sandbox pode estar sem anúncios ativos.':'O catálogo ainda não foi importado.'}</p>}
+ <div className='shopee-catalog-pagination'><button disabled={busy||offset===0} onClick={()=>setOffset(Math.max(0,offset-20))}>Anterior</button><span>Página {Math.floor(offset/20)+1}</span><button disabled={busy||!catalog.hasMore} onClick={()=>setOffset(offset+20)}>Próxima</button></div></>}
+ <p className='shopee-help'>Os valores exibidos refletem a última consulta. Campos ausentes aparecem como não informados. Detalhes por cor e tamanho e importação de pedidos serão as próximas etapas.</p></section>
+}

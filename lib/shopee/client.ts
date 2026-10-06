@@ -1,0 +1,17 @@
+import {sign} from './crypto';
+import {SANDBOX_API} from './shop';
+import {fetchShopInfo,requestFailureReason} from './transport';
+import {tokenDiagnostic} from './diagnostic';
+export class ShopeeQueryError extends Error{
+ constructor(public diagnostic:{stage:string;reason?:string;httpStatus?:number;upstreamError?:string|null}){super('shopee_query_failed')}
+}
+export async function queryShop(path:string,params:Record<string,string>,credentials:{partnerId:number;secret:string;shopId:number;accessToken:string}){
+ const {partnerId,secret,shopId,accessToken}=credentials,timestamp=Math.floor(Date.now()/1000),url=new URL(SANDBOX_API+path);
+ const signature=await sign(secret,`${partnerId}${path}${timestamp}${accessToken}${shopId}`);
+ url.search=new URLSearchParams({...params,partner_id:String(partnerId),timestamp:String(timestamp),access_token:accessToken,shop_id:String(shopId),sign:signature}).toString();
+ let result:Response;try{result=await fetchShopInfo(url)}catch(error){throw new ShopeeQueryError({stage:'api_request',reason:requestFailureReason(error)})}
+ let body:unknown;try{body=await result.json()}catch{throw new ShopeeQueryError({stage:'api_response',reason:'non_json',httpStatus:result.status})}
+ const safe=tokenDiagnostic(result.status,body);
+ if(!result.ok||safe.upstreamError)throw new ShopeeQueryError({stage:'api_response',httpStatus:result.status,upstreamError:safe.upstreamError});
+ return body;
+}

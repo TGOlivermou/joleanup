@@ -1,4 +1,4 @@
-import{index,integer,real,sqliteTable,text,uniqueIndex}from"drizzle-orm/sqlite-core";
+import{index,integer,real,sqliteTable,text,uniqueIndex,primaryKey}from"drizzle-orm/sqlite-core";
 export const hubProducts=sqliteTable("hub_products",{id:text("id").primaryKey(),source:text("source").notNull(),sourceProductId:text("source_product_id").notNull(),slug:text("slug").notNull(),name:text("name").notNull(),image:text("image"),price:real("price").notNull().default(0),status:text("status").notNull().default("active"),sourceUpdatedAt:text("source_updated_at"),syncedAt:text("synced_at").notNull()},t=>[uniqueIndex("uq_hub_products_source_id").on(t.source,t.sourceProductId),index("idx_hub_products_source_status").on(t.source,t.status)]);
 export const hubVariants=sqliteTable("hub_variants",{id:text("id").primaryKey(),productId:text("product_id").notNull().references(()=>hubProducts.id),sku:text("sku").notNull(),color:text("color").notNull(),size:text("size").notNull(),stock:integer("stock").notNull().default(0),syncedAt:text("synced_at").notNull()},t=>[uniqueIndex("uq_hub_variants_sku").on(t.sku),index("idx_hub_variants_product").on(t.productId)]);
 export const hubSyncRuns=sqliteTable("hub_sync_runs",{id:text("id").primaryKey(),source:text("source").notNull(),status:text("status").notNull(),productsReceived:integer("products_received").notNull().default(0),variantsReceived:integer("variants_received").notNull().default(0),message:text("message"),startedAt:text("started_at").notNull(),completedAt:text("completed_at"),actorId:text("actor_id").notNull()},t=>[index("idx_hub_sync_runs_source_started").on(t.source,t.startedAt)]);
@@ -16,4 +16,10 @@ export const shopeeCredentials=sqliteTable('shopee_credentials',{
 export const shopeeShopProfiles=sqliteTable('shopee_shop_profiles',{
  connectionId:text('connection_id').primaryKey().references(()=>shopeeConnections.id),
  shopName:text('shop_name').notNull(),region:text('region'),shopStatus:text('shop_status'),syncedAt:text('synced_at').notNull()
+});
+export const shopeeProducts=sqliteTable('shopee_products',{
+ connectionId:text('connection_id').notNull().references(()=>shopeeConnections.id),itemId:integer('item_id').notNull(),name:text('name').notNull(),sku:text('sku'),status:text('status'),currency:text('currency'),priceMin:real('price_min'),priceMax:real('price_max'),totalStock:integer('total_stock'),hasModels:integer('has_models',{mode:'boolean'}).notNull(),syncedAt:text('synced_at').notNull()
+},t=>[primaryKey({columns:[t.connectionId,t.itemId]})]);
+export const shopeeProductImports=sqliteTable('shopee_product_imports',{
+ connectionId:text('connection_id').primaryKey().references(()=>shopeeConnections.id),nextOffset:integer('next_offset').notNull().default(0),hasNext:integer('has_next',{mode:'boolean'}).notNull().default(false),totalReported:integer('total_reported'),importedInRun:integer('imported_in_run').notNull().default(0),syncedAt:text('synced_at'),lockUntil:integer('lock_until').notNull().default(0)
 });

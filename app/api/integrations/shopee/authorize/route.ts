@@ -8,7 +8,7 @@ export async function POST(request:Request){
  const state=crypto.randomUUID()+crypto.randomUUID(),db=getDb(),now=Date.now();
  await db.delete(shopeeOAuthAttempts).where(lt(shopeeOAuthAttempts.expiresAt,now));
  await db.insert(shopeeOAuthAttempts).values({stateHash:await digest(state),actorId:user.userId,expiresAt:now+600000});
- const url=new URL('https://open.test-stable.shopee.com.br/auth');
+ const url=new URL('https://open.sandbox.test-stable.shopee.com/auth');
  url.search=new URLSearchParams({partner_id:String(c.partnerId),auth_type:'seller',redirect_uri:CALLBACK,response_type:'code',state}).toString();
  return json({url:url.toString()});
 }

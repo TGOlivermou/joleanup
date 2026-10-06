@@ -1,5 +1,11 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {productPage,productDetails} from '../lib/shopee/products.ts';
+import {productPage,productDetails,productListShape} from '../lib/shopee/products.ts';
+test('explicitly empty catalogs allow omitted or null list fields without guessing other responses',()=>{
+ for(const data of [{total_count:0},{total_count:0,item:null,has_next_page:false},{total_count:0,item:[],has_next_page:null}])assert.deepEqual(productPage({response:data},0),{ids:[],hasNext:false,nextOffset:0,totalReported:0});
+ for(const data of [{},{has_next_page:false},{total_count:1},{total_count:0,has_next_page:true},{total_count:0,item:[{item_id:1}],has_next_page:false},{total_count:0,item:'wrong'}])assert.throws(()=>productPage({response:data},0));
+ const shape=productListShape({response:{total_count:0,item:null,access_token:'secret',message:'secret'}});
+ assert.equal(shape.totalZero,true);assert.equal(shape.itemKind,'null');assert.ok(!JSON.stringify(shape).includes('secret'));
+});
 test('product pagination supports empty shops and advancing cursors',()=>{
  assert.deepEqual(productPage({response:{item:[],has_next_page:false,total_count:0}},0),{ids:[],hasNext:false,nextOffset:0,totalReported:0});
  assert.deepEqual(productPage({response:{item:[{item_id:1},{item_id:2}],has_next_page:true,next_offset:20,total_count:22}},0),{ids:[1,2],hasNext:true,nextOffset:20,totalReported:22});

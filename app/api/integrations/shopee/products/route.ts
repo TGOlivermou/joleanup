@@ -5,7 +5,7 @@ import {and,eq,lte,asc,count} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
 import {decryptSecret} from '@/lib/shopee/crypto';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
-import {PRODUCT_PAGE_SIZE,productPage,productDetails} from '@/lib/shopee/products';
+import {PRODUCT_PAGE_SIZE,productPage,productDetails,productListShape,ProductResponseError} from '@/lib/shopee/products';
 import {queryShop,ShopeeQueryError} from '@/lib/shopee/client';
 async function owned(actorId:string,shopId:number){
  return (await getDb().select().from(shopeeConnections).where(and(eq(shopeeConnections.actorId,actorId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1))[0];
@@ -34,6 +34,7 @@ export async function POST(request:Request){
  const [run]=await db.update(shopeeProductImports).set({lockUntil:now+60000}).where(and(key,lte(shopeeProductImports.lockUntil,now))).returning();
  if(!run)return json({error:'import_busy'},409);
  let stage='token_decryption';
+ let listShape:ReturnType<typeof productListShape>|undefined;
  try{
   if(!restart&&!run.hasNext)return json({error:'import_complete'},409);
   const offset=restart?0:run.nextOffset;
@@ -41,7 +42,9 @@ export async function POST(request:Request){
   if(!tokens||typeof tokens.access_token!=='string'||!tokens.access_token)throw Error();
   const credentials={partnerId:c.partnerId,secret:c.secret!,shopId,accessToken:tokens.access_token};
   stage='product_list';
-  const page=productPage(await queryShop('/api/v2/product/get_item_list',{offset:String(offset),page_size:String(PRODUCT_PAGE_SIZE),item_status:'NORMAL'},credentials),offset);
+  const listBody=await queryShop('/api/v2/product/get_item_list',{offset:String(offset),page_size:String(PRODUCT_PAGE_SIZE),item_status:'NORMAL'},credentials);
+  listShape=productListShape(listBody);
+  const page=productPage(listBody,offset);
   stage='product_details';
   const products=page.ids.length?productDetails(await queryShop('/api/v2/product/get_item_base_info',{item_id_list:page.ids.join(',')},credentials),page.ids):[];
   const syncedAt=new Date().toISOString();stage='product_storage';
@@ -50,7 +53,7 @@ export async function POST(request:Request){
   await db.batch([db.update(shopeeProductImports).set({nextOffset:page.nextOffset,hasNext:page.hasNext,totalReported:page.totalReported,importedInRun,syncedAt}).where(key),...updates]);
   return json({received:products.length,hasNext:page.hasNext,importedInRun,totalReported:page.totalReported});
  }catch(error){
-  const diagnostic={stage,...(error instanceof ShopeeQueryError?{api:error.diagnostic}:{reason:stage==='token_decryption'?'credential_decryption_failed':stage==='product_storage'?'storage_failed':'unexpected_response'})};
+  const diagnostic={stage,...(error instanceof ShopeeQueryError?{api:error.diagnostic}:{reason:error instanceof ProductResponseError?error.reason:stage==='token_decryption'?'credential_decryption_failed':stage==='product_storage'?'storage_failed':'unexpected_response'}),...(stage==='product_list'&&listShape?{shape:listShape}:{})};
   console.error('shopee_product_import_failed',JSON.stringify(diagnostic));return json({error:'product_import_failed',diagnostic},502);
  }finally{await db.update(shopeeProductImports).set({lockUntil:Date.now()+1500}).where(key)}
 }

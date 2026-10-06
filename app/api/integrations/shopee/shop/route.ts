@@ -20,6 +20,8 @@ export async function POST(request:Request){
  const [previous]=await db.select().from(shopeeShopProfiles).where(eq(shopeeShopProfiles.connectionId,connection.id)).limit(1);
  if(previous&&Date.now()-Date.parse(previous.syncedAt)<30000)return json({error:'sync_cooldown'},429);
  let stage='token_decryption';
+ let httpStatus:number|undefined;
+ let shape:Record<string,boolean>|undefined;
  try{
   const tokens=await decryptSecret(c.master!,connection.tokensCiphertext,`${user.userId}:sandbox:${shopId}`) as {access_token?:unknown};
   if(!tokens||typeof tokens.access_token!=='string'||!tokens.access_token)throw Error();
@@ -27,13 +29,23 @@ export async function POST(request:Request){
   const timestamp=Math.floor(Date.now()/1000);
   const endpoint=shopInfoUrl(c.partnerId,shopId,tokens.access_token,timestamp,await sign(c.secret!,shopInfoSigningBase(c.partnerId,shopId,tokens.access_token,timestamp)));
   const response=await fetch(endpoint,{method:'GET',signal:AbortSignal.timeout(15000),redirect:'error'});
+  httpStatus=response.status;
   stage='shop_response';
   let body:unknown;try{body=await response.json()}catch{return json({error:'shopee_shop_query_failed',diagnostic:{stage,httpStatus:response.status,responseFormat:'non_json'}},502)}
   const safe=tokenDiagnostic(response.status,body);
   if(!response.ok||safe.upstreamError)return json({error:'shopee_shop_query_failed',diagnostic:{stage,httpStatus:response.status,upstreamError:safe.upstreamError}},502);
+  stage='shop_validation';
+  const root=body&&typeof body==='object'?body as Record<string,unknown>:{};
+  const nested=root.response&&typeof root.response==='object'?root.response as Record<string,unknown>:{};
+  shape={topName:typeof root.shop_name==='string',nestedName:typeof nested.shop_name==='string',responseObject:!!root.response&&typeof root.response==='object'};
   const profile={...basicShopInfo(body),syncedAt:new Date().toISOString()};
   stage='shop_storage';
   await db.insert(shopeeShopProfiles).values({connectionId:connection.id,...profile}).onConflictDoUpdate({target:shopeeShopProfiles.connectionId,set:profile});
   return json({shopId,...profile});
- }catch{return json({error:'shop_sync_failed',diagnostic:{stage}},502)}
+ }catch(error){
+  const reason=stage==='shop_request'?(error instanceof Error&&['TimeoutError','AbortError'].includes(error.name)?'request_timeout':'request_failed'):stage==='token_decryption'?'credential_decryption_failed':stage==='shop_validation'?'unexpected_response':stage==='shop_storage'?'storage_failed':'processing_failed';
+  const diagnostic={stage,reason,...(httpStatus!==undefined?{httpStatus}:{}),...(stage==='shop_validation'?{shape}:{})};
+  console.error('shopee_shop_sync_failed',JSON.stringify(diagnostic));
+  return json({error:'shop_sync_failed',diagnostic},502);
+ }
 }

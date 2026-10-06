@@ -24,3 +24,7 @@ The previously documented native-only Partner Key setup is superseded by this ex
 ## Sandbox authorization hostname correction
 
 The previous BR-specific `open.test-stable.shopee.com.br` hostname failed with NXDOMAIN in the owner browser. The seller authorization URL now uses `https://open.sandbox.test-stable.shopee.com/auth`, the official Sandbox portal hostname indexed publicly. Existing partner_id, seller auth_type, redirect_uri, response_type and single-use state are preserved. No credentials were changed. Full external login and callback validation remains pending; the research environment cannot access the auth page.
+
+## Safe token-exchange diagnostic
+
+Failed callback responses now include upstream HTTP status, stage, response format and booleans indicating required token fields. Only allowlisted error identifiers are shown. Upstream messages, raw bodies, authorization codes, signatures, request URLs and token values are never included in this diagnostic. Unknown error values are replaced with a redacted marker. Actual failure cause is still pending a new authorization attempt.

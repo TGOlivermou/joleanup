@@ -4,7 +4,7 @@ import {CALLBACK,config,json,sameOrigin} from '@/lib/shopee/server';import {dige
 export async function POST(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);
  if(!sameOrigin(request))return json({error:'invalid_origin'},403);
- const c=config();if(!c.ready)return json({error:'server_configuration_pending'},503);
+ const c=await config(user.userId);if(!c.ready)return json({error:'server_configuration_pending'},503);
  const state=crypto.randomUUID()+crypto.randomUUID(),db=getDb(),now=Date.now();
  await db.delete(shopeeOAuthAttempts).where(lt(shopeeOAuthAttempts.expiresAt,now));
  await db.insert(shopeeOAuthAttempts).values({stateHash:await digest(state),actorId:user.userId,expiresAt:now+600000});

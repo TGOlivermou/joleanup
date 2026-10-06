@@ -10,3 +10,6 @@ export const shopeeOAuthAttempts=sqliteTable('shopee_oauth_attempts',{
 export const shopeeConnections=sqliteTable('shopee_connections',{
  id:text('id').primaryKey(),actorId:text('actor_id').notNull(),environment:text('environment').notNull(),partnerId:integer('partner_id').notNull(),shopId:integer('shop_id').notNull(),tokensCiphertext:text('tokens_ciphertext').notNull(),accessExpiresAt:integer('access_expires_at').notNull(),updatedAt:text('updated_at').notNull()
 },t=>[uniqueIndex('uq_shopee_actor_environment_shop').on(t.actorId,t.environment,t.shopId)]);
+export const shopeeCredentials=sqliteTable('shopee_credentials',{
+ actorId:text('actor_id').notNull(),environment:text('environment').notNull(),partnerId:integer('partner_id').notNull(),keyCiphertext:text('key_ciphertext').notNull(),updatedAt:text('updated_at').notNull()
+},t=>[uniqueIndex('uq_shopee_credentials_actor_environment').on(t.actorId,t.environment)]);

@@ -14,3 +14,9 @@ Private Site authentication remains enforced. Callback must return to the same l
 Go-Live prerequisites: compatible public callback/webhook ingress where required, stable outbound IP for Shopee whitelist, credential setup, Sandbox end-to-end validation. Workers hosting does not provide this project a dedicated egress IP. A separate backend or private HTTP service with fixed egress may be needed.
 
 Not implemented in this phase: refresh scheduler, shop/order/product sync, webhook processing, labels, fiscal integration, production authorization. Migration files are immutable after deployment. No claims of Shopee approval, penetration testing, or project-level cloud certification are made.
+
+## Phase 1 update: private credential entry
+
+The authenticated `/integrations/shopee` page now accepts the Test API Partner Key via password input and a same-origin JSON POST to `/api/integrations/shopee/credentials`. The server caps request bodies at 4096 bytes and validates the value before encryption. The key is encrypted with AES-256-GCM and stored in `shopee_credentials` under the authenticated user and Sandbox environment; AAD binds purpose, user, environment and Partner ID. The master remains a native hosting secret. Native runtime Partner Key is an optional fallback; a user-saved key takes precedence. No key is returned by status or save endpoints or persisted in browser storage. Input is cleared after request completion. Updating a key invalidates that user's outstanding OAuth attempts.
+
+The previously documented native-only Partner Key setup is superseded by this explicitly requested encrypted credential entry flow. UI shows storage status, not verification by Shopee. Validation: TypeScript, framework build, five cryptography/input tests. Browser QA was unavailable. Live authorization remains unverified until the owner saves the test key and completes Sandbox authorization.

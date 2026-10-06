@@ -4,7 +4,7 @@ export async function GET(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'authenticated_session_required'},401);
  const url=new URL(request.url),state=url.searchParams.get('state'),code=url.searchParams.get('code'),shopId=Number(url.searchParams.get('shop_id'));
  if(!state||state.length>256||!code||code.length>4096||!Number.isSafeInteger(shopId)||shopId<=0)return json({error:'invalid_callback'},400);
- const c=config();if(!c.ready)return json({error:'server_configuration_pending'},503);
+ const c=await config(user.userId);if(!c.ready)return json({error:'server_configuration_pending'},503);
  const db=getDb(),now=Date.now();
  const attempts=await db.update(shopeeOAuthAttempts).set({consumedAt:now}).where(and(eq(shopeeOAuthAttempts.stateHash,await digest(state)),eq(shopeeOAuthAttempts.actorId,user.userId),gt(shopeeOAuthAttempts.expiresAt,now),isNull(shopeeOAuthAttempts.consumedAt))).returning({stateHash:shopeeOAuthAttempts.stateHash});
  if(!attempts.length)return json({error:'expired_or_used_state'},400);

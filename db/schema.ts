@@ -13,3 +13,7 @@ export const shopeeConnections=sqliteTable('shopee_connections',{
 export const shopeeCredentials=sqliteTable('shopee_credentials',{
  actorId:text('actor_id').notNull(),environment:text('environment').notNull(),partnerId:integer('partner_id').notNull(),keyCiphertext:text('key_ciphertext').notNull(),updatedAt:text('updated_at').notNull()
 },t=>[uniqueIndex('uq_shopee_credentials_actor_environment').on(t.actorId,t.environment)]);
+export const shopeeShopProfiles=sqliteTable('shopee_shop_profiles',{
+ connectionId:text('connection_id').primaryKey().references(()=>shopeeConnections.id),
+ shopName:text('shop_name').notNull(),region:text('region'),shopStatus:text('shop_status'),syncedAt:text('synced_at').notNull()
+});

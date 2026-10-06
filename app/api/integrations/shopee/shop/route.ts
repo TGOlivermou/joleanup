@@ -1,0 +1,39 @@
+import {getChatGPTUser} from '@/app/chatgpt-auth';
+import {getDb} from '@/db';
+import {shopeeConnections,shopeeShopProfiles} from '@/db/schema';
+import {and,eq} from 'drizzle-orm';
+import {config,json,sameOrigin} from '@/lib/shopee/server';
+import {decryptSecret,sign} from '@/lib/shopee/crypto';
+import {readCredentialBody} from '@/lib/shopee/credential-input';
+import {basicShopInfo,shopInfoUrl,shopInfoSigningBase} from '@/lib/shopee/shop';
+import {tokenDiagnostic} from '@/lib/shopee/diagnostic';
+export async function POST(request:Request){
+ const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);
+ if(!sameOrigin(request))return json({error:'invalid_origin'},403);
+ let shopId:number;
+ try{const body=await readCredentialBody(request) as {shopId?:unknown};if(!body||typeof body.shopId!=='number'||!Number.isSafeInteger(body.shopId)||body.shopId<=0)throw Error();shopId=body.shopId}catch{return json({error:'invalid_shop_id'},400)}
+ const db=getDb();
+ const [connection]=await db.select().from(shopeeConnections).where(and(eq(shopeeConnections.actorId,user.userId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1);
+ if(!connection)return json({error:'shop_not_connected'},404);
+ const c=await config(user.userId);if(!c.ready||c.partnerId!==connection.partnerId)return json({error:'server_configuration_pending'},503);
+ if(connection.accessExpiresAt<=Date.now())return json({error:'access_token_expired'},409);
+ const [previous]=await db.select().from(shopeeShopProfiles).where(eq(shopeeShopProfiles.connectionId,connection.id)).limit(1);
+ if(previous&&Date.now()-Date.parse(previous.syncedAt)<30000)return json({error:'sync_cooldown'},429);
+ let stage='token_decryption';
+ try{
+  const tokens=await decryptSecret(c.master!,connection.tokensCiphertext,`${user.userId}:sandbox:${shopId}`) as {access_token?:unknown};
+  if(!tokens||typeof tokens.access_token!=='string'||!tokens.access_token)throw Error();
+  stage='shop_request';
+  const timestamp=Math.floor(Date.now()/1000);
+  const endpoint=shopInfoUrl(c.partnerId,shopId,tokens.access_token,timestamp,await sign(c.secret!,shopInfoSigningBase(c.partnerId,shopId,tokens.access_token,timestamp)));
+  const response=await fetch(endpoint,{method:'GET',signal:AbortSignal.timeout(15000),redirect:'error'});
+  stage='shop_response';
+  let body:unknown;try{body=await response.json()}catch{return json({error:'shopee_shop_query_failed',diagnostic:{stage,httpStatus:response.status,responseFormat:'non_json'}},502)}
+  const safe=tokenDiagnostic(response.status,body);
+  if(!response.ok||safe.upstreamError)return json({error:'shopee_shop_query_failed',diagnostic:{stage,httpStatus:response.status,upstreamError:safe.upstreamError}},502);
+  const profile={...basicShopInfo(body),syncedAt:new Date().toISOString()};
+  stage='shop_storage';
+  await db.insert(shopeeShopProfiles).values({connectionId:connection.id,...profile}).onConflictDoUpdate({target:shopeeShopProfiles.connectionId,set:profile});
+  return json({shopId,...profile});
+ }catch{return json({error:'shop_sync_failed',diagnostic:{stage}},502)}
+}

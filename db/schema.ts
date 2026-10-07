@@ -32,3 +32,15 @@ export const shopeeModelSyncs=sqliteTable('shopee_model_syncs',{
 export const shopeeProductDrafts=sqliteTable('shopee_product_drafts',{
  connectionId:text('connection_id').notNull(),itemId:integer('item_id').notNull(),modelId:integer('model_id').notNull().default(0),name:text('name'),sku:text('sku'),price:real('price'),stock:integer('stock'),sourceSyncedAt:text('source_synced_at').notNull(),updatedAt:text('updated_at').notNull()
 },t=>[primaryKey({columns:[t.connectionId,t.itemId,t.modelId]}),foreignKey({columns:[t.connectionId,t.itemId],foreignColumns:[shopeeProducts.connectionId,shopeeProducts.itemId]})]);
+export const shopeeTokenRefreshes=sqliteTable('shopee_token_refreshes',{
+ connectionId:text('connection_id').primaryKey().references(()=>shopeeConnections.id),lockUntil:integer('lock_until').notNull().default(0),leaseId:text('lease_id'),lastRefreshedAt:text('last_refreshed_at')
+});
+export const shopeeOrders=sqliteTable('shopee_orders',{
+ connectionId:text('connection_id').notNull().references(()=>shopeeConnections.id),orderSn:text('order_sn').notNull(),status:text('status').notNull(),currency:text('currency'),totalAmount:real('total_amount'),createTime:integer('create_time').notNull(),updateTime:integer('update_time').notNull(),syncedAt:text('synced_at').notNull()
+},t=>[primaryKey({columns:[t.connectionId,t.orderSn]})]);
+export const shopeeOrderItems=sqliteTable('shopee_order_items',{
+ connectionId:text('connection_id').notNull(),orderSn:text('order_sn').notNull(),line:integer('line').notNull(),itemId:integer('item_id').notNull(),modelId:integer('model_id').notNull(),name:text('name').notNull(),sku:text('sku'),modelName:text('model_name'),quantity:integer('quantity').notNull(),unitPrice:real('unit_price')
+},t=>[primaryKey({columns:[t.connectionId,t.orderSn,t.line]}),foreignKey({columns:[t.connectionId,t.orderSn],foreignColumns:[shopeeOrders.connectionId,shopeeOrders.orderSn]})]);
+export const shopeeOrderImports=sqliteTable('shopee_order_imports',{
+ connectionId:text('connection_id').primaryKey().references(()=>shopeeConnections.id),timeFrom:integer('time_from').notNull().default(0),timeTo:integer('time_to').notNull().default(0),cursor:text('cursor').notNull().default(''),hasNext:integer('has_next',{mode:'boolean'}).notNull().default(false),importedInRun:integer('imported_in_run').notNull().default(0),syncedAt:text('synced_at'),lockUntil:integer('lock_until').notNull().default(0),leaseId:text('lease_id')
+});

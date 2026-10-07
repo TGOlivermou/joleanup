@@ -1,9 +1,9 @@
+import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
 import {shopeeConnections,shopeeProducts,shopeeProductImports,shopeeProductDrafts} from '@/db/schema';
 import {and,eq,lte,asc,desc,count,or,like,sql} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
-import {decryptSecret} from '@/lib/shopee/crypto';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
 import {PRODUCT_PAGE_SIZE,productPage,productDetails,productListShape,ProductResponseError} from '@/lib/shopee/products';
 import {queryShop,ShopeeQueryError} from '@/lib/shopee/client';
@@ -32,7 +32,8 @@ export async function POST(request:Request){
  try{const body=await readCredentialBody(request) as {shopId?:unknown;restart?:unknown};if(!body||typeof body.shopId!=='number'||!Number.isSafeInteger(body.shopId)||body.shopId<=0||typeof body.restart!=='boolean')throw Error();shopId=body.shopId;restart=body.restart}catch{return json({error:'invalid_request'},400)}
  const connection=await owned(user.userId,shopId);if(!connection)return json({error:'shop_not_connected'},404);
  const c=await config(user.userId);if(!c.ready||c.partnerId!==connection.partnerId)return json({error:'server_configuration_pending'},503);
- if(connection.accessExpiresAt<=Date.now())return json({error:'access_token_expired'},409);
+ let tokens:Awaited<ReturnType<typeof ensureAccessToken>>;
+ try{tokens=await ensureAccessToken(user.userId,connection.id,c)}catch(error){return error instanceof TokenRefreshError?json({error:error.code,diagnostic:error.diagnostic},error.status):json({error:'token_refresh_failed'},502)}
  const db=getDb(),key=eq(shopeeProductImports.connectionId,connection.id),now=Date.now();
  await db.insert(shopeeProductImports).values({connectionId:connection.id}).onConflictDoNothing();
  const [run]=await db.update(shopeeProductImports).set({lockUntil:now+60000}).where(and(key,lte(shopeeProductImports.lockUntil,now))).returning();
@@ -42,8 +43,6 @@ export async function POST(request:Request){
  try{
   if(!restart&&!run.hasNext)return json({error:'import_complete'},409);
   const offset=restart?0:run.nextOffset;
-  const tokens=await decryptSecret(c.master!,connection.tokensCiphertext,`${user.userId}:sandbox:${shopId}`) as {access_token?:unknown};
-  if(!tokens||typeof tokens.access_token!=='string'||!tokens.access_token)throw Error();
   const credentials={partnerId:c.partnerId,secret:c.secret!,shopId,accessToken:tokens.access_token};
   stage='product_list';
   const listBody=await queryShop('/api/v2/product/get_item_list',{offset:String(offset),page_size:String(PRODUCT_PAGE_SIZE),item_status:'NORMAL'},credentials);

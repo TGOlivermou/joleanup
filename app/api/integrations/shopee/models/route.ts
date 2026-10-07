@@ -1,9 +1,9 @@
+import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
 import {shopeeConnections,shopeeProducts,shopeeModels,shopeeModelSyncs,shopeeProductDrafts} from '@/db/schema';
 import {and,eq,lte,asc} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
-import {decryptSecret} from '@/lib/shopee/crypto';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
 import {queryShop,ShopeeQueryError} from '@/lib/shopee/client';
 import {compareModelLabels} from '@/lib/shopee/catalog-edit';
@@ -35,15 +35,14 @@ export async function POST(request:Request){
  const result=await owned(user.userId,shopId,itemId);if(!result)return json({error:'product_not_imported'},404);
  const {connection,product}=result;if(!product.hasModels)return json({error:'product_without_variations'},409);
  const c=await config(user.userId);if(!c.ready||c.partnerId!==connection.partnerId)return json({error:'server_configuration_pending'},503);
- if(connection.accessExpiresAt<=Date.now())return json({error:'access_token_expired'},409);
+ let tokens:Awaited<ReturnType<typeof ensureAccessToken>>;
+ try{tokens=await ensureAccessToken(user.userId,connection.id,c)}catch(error){return error instanceof TokenRefreshError?json({error:error.code,diagnostic:error.diagnostic},error.status):json({error:'token_refresh_failed'},502)}
  const db=getDb(),now=Date.now(),syncKey=and(eq(shopeeModelSyncs.connectionId,connection.id),eq(shopeeModelSyncs.itemId,itemId));
  await db.insert(shopeeModelSyncs).values({connectionId:connection.id,itemId}).onConflictDoNothing();
  const [lease]=await db.update(shopeeModelSyncs).set({lockUntil:now+60000}).where(and(syncKey,lte(shopeeModelSyncs.lockUntil,now))).returning({itemId:shopeeModelSyncs.itemId});
  if(!lease)return json({error:'sync_busy'},409);
  let stage='token_decryption';
  try{
-  const tokens=await decryptSecret(c.master!,connection.tokensCiphertext,`${user.userId}:sandbox:${shopId}`) as {access_token?:unknown};
-  if(!tokens||typeof tokens.access_token!=='string'||!tokens.access_token)throw Error();
   stage='model_request';
   const body=await queryShop('/api/v2/product/get_model_list',{item_id:String(itemId)},{partnerId:c.partnerId,secret:c.secret!,shopId,accessToken:tokens.access_token});
   stage='model_validation';const models=modelDetails(body),syncedAt=new Date().toISOString();stage='model_storage';

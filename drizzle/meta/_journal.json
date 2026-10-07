@@ -50,6 +50,20 @@
       "when": 1791384569493,
       "tag": "0006_white_vision",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1791391577427,
+      "tag": "0007_lucky_prowler",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1791391650573,
+      "tag": "0008_remarkable_firebrand",
+      "breakpoints": true
     }
   ]
 }

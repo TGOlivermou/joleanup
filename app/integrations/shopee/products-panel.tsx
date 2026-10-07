@@ -17,7 +17,7 @@ export default function ProductsPanel({shops,manager=false}:{shops:Shop[];manage
   try{
    const r=await fetch('/api/integrations/shopee/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shopId,restart})});
    const data=await r.json() as {error?:string;received?:number;hasNext?:boolean;importedInRun?:number;diagnostic?:{stage?:string;reason?:string;api?:{reason?:string;upstreamError?:string;httpStatus?:number}}};
-   if(!r.ok){const errors:Record<string,string>={access_token_expired:'O token expirou. Autorize a loja novamente para continuar.',import_busy:'Uma consulta está em andamento. Aguarde alguns segundos.',import_complete:'Esta leitura já terminou. Use Atualizar catálogo para começar outra.',server_configuration_pending:'A configuração da conexão precisa de revisão.'};
+   if(!r.ok){const errors:Record<string,string>={refresh_busy:'A conexão está sendo renovada. Aguarde alguns segundos.',token_refresh_failed:'A Shopee não confirmou a renovação. Confira a conexão na página de integração.',access_token_expired:'O token expirou. Autorize a loja novamente para continuar.',import_busy:'Uma consulta está em andamento. Aguarde alguns segundos.',import_complete:'Esta leitura já terminou. Use Atualizar catálogo para começar outra.',server_configuration_pending:'A configuração da conexão precisa de revisão.'};
     const d=data.diagnostic;setMessage(errors[data.error||'']||`A importação falhou${d?.stage?' · '+d.stage:''}${d?.reason?' · '+d.reason:''}${d?.api?.reason?' · '+d.api.reason:''}${d?.api?.upstreamError?' · '+d.api.upstreamError:''}${d?.api?.httpStatus?' · HTTP '+d.api.httpStatus:''}. As páginas anteriores continuam salvas.`);return;
    }
    await load(shopId,offset);

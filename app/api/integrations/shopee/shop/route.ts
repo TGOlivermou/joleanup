@@ -1,9 +1,10 @@
+import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
 import {shopeeConnections,shopeeShopProfiles} from '@/db/schema';
 import {and,eq} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
-import {decryptSecret,sign} from '@/lib/shopee/crypto';
+import {sign} from '@/lib/shopee/crypto';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
 import {basicShopInfo,shopInfoUrl,shopInfoSigningBase} from '@/lib/shopee/shop';
 import {tokenDiagnostic} from '@/lib/shopee/diagnostic';
@@ -17,15 +18,14 @@ export async function POST(request:Request){
  const [connection]=await db.select().from(shopeeConnections).where(and(eq(shopeeConnections.actorId,user.userId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1);
  if(!connection)return json({error:'shop_not_connected'},404);
  const c=await config(user.userId);if(!c.ready||c.partnerId!==connection.partnerId)return json({error:'server_configuration_pending'},503);
- if(connection.accessExpiresAt<=Date.now())return json({error:'access_token_expired'},409);
+ let tokens:Awaited<ReturnType<typeof ensureAccessToken>>;
+ try{tokens=await ensureAccessToken(user.userId,connection.id,c)}catch(error){return error instanceof TokenRefreshError?json({error:error.code,diagnostic:error.diagnostic},error.status):json({error:'token_refresh_failed'},502)}
  const [previous]=await db.select().from(shopeeShopProfiles).where(eq(shopeeShopProfiles.connectionId,connection.id)).limit(1);
  if(previous&&Date.now()-Date.parse(previous.syncedAt)<30000)return json({error:'sync_cooldown'},429);
  let stage='token_decryption';
  let httpStatus:number|undefined;
  let shape:Record<string,boolean>|undefined;
  try{
-  const tokens=await decryptSecret(c.master!,connection.tokensCiphertext,`${user.userId}:sandbox:${shopId}`) as {access_token?:unknown};
-  if(!tokens||typeof tokens.access_token!=='string'||!tokens.access_token)throw Error();
   stage='shop_signing';
   const timestamp=Math.floor(Date.now()/1000);
   const endpoint=shopInfoUrl(c.partnerId,shopId,tokens.access_token,timestamp,await sign(c.secret!,shopInfoSigningBase(c.partnerId,shopId,tokens.access_token,timestamp)));

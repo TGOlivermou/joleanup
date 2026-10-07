@@ -5,10 +5,10 @@ export const hubSyncRuns=sqliteTable("hub_sync_runs",{id:text("id").primaryKey()
 export const hubOrders=sqliteTable("hub_orders",{id:text("id").primaryKey(),source:text("source").notNull(),externalId:text("external_id").notNull(),status:text("status").notNull(),customerJson:text("customer_json").notNull().default("{}"),itemsJson:text("items_json").notNull().default("[]"),shippingJson:text("shipping_json").notNull().default("{}"),fiscalStatus:text("fiscal_status").notNull().default("pending"),labelStatus:text("label_status").notNull().default("pending"),createdAt:text("created_at").notNull(),updatedAt:text("updated_at").notNull()},t=>[uniqueIndex("uq_hub_orders_source_external").on(t.source,t.externalId),index("idx_hub_orders_status").on(t.status)]);
 
 export const shopeeOAuthAttempts=sqliteTable('shopee_oauth_attempts',{
- stateHash:text('state_hash').primaryKey(),actorId:text('actor_id').notNull(),expiresAt:integer('expires_at').notNull(),consumedAt:integer('consumed_at')
+ companyId:text('company_id'),stateHash:text('state_hash').primaryKey(),actorId:text('actor_id').notNull(),expiresAt:integer('expires_at').notNull(),consumedAt:integer('consumed_at')
 });
 export const shopeeConnections=sqliteTable('shopee_connections',{
- id:text('id').primaryKey(),actorId:text('actor_id').notNull(),environment:text('environment').notNull(),partnerId:integer('partner_id').notNull(),shopId:integer('shop_id').notNull(),tokensCiphertext:text('tokens_ciphertext').notNull(),accessExpiresAt:integer('access_expires_at').notNull(),updatedAt:text('updated_at').notNull()
+ id:text('id').primaryKey(),companyId:text('company_id').references(()=>companies.id),actorId:text('actor_id').notNull(),environment:text('environment').notNull(),partnerId:integer('partner_id').notNull(),shopId:integer('shop_id').notNull(),tokensCiphertext:text('tokens_ciphertext').notNull(),accessExpiresAt:integer('access_expires_at').notNull(),updatedAt:text('updated_at').notNull()
 },t=>[uniqueIndex('uq_shopee_actor_environment_shop').on(t.actorId,t.environment,t.shopId)]);
 export const shopeeCredentials=sqliteTable('shopee_credentials',{
  actorId:text('actor_id').notNull(),environment:text('environment').notNull(),partnerId:integer('partner_id').notNull(),keyCiphertext:text('key_ciphertext').notNull(),updatedAt:text('updated_at').notNull()
@@ -44,3 +44,6 @@ export const shopeeOrderItems=sqliteTable('shopee_order_items',{
 export const shopeeOrderImports=sqliteTable('shopee_order_imports',{
  connectionId:text('connection_id').primaryKey().references(()=>shopeeConnections.id),timeFrom:integer('time_from').notNull().default(0),timeTo:integer('time_to').notNull().default(0),cursor:text('cursor').notNull().default(''),hasNext:integer('has_next',{mode:'boolean'}).notNull().default(false),importedInRun:integer('imported_in_run').notNull().default(0),syncedAt:text('synced_at'),lockUntil:integer('lock_until').notNull().default(0),leaseId:text('lease_id')
 });
+export const companies=sqliteTable('companies',{
+ id:text('id').primaryKey(),actorId:text('actor_id').notNull(),name:text('name').notNull(),cnpj:text('cnpj'),activity:text('activity').notNull(),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull()
+},t=>[index('idx_companies_actor').on(t.actorId),uniqueIndex('uq_companies_actor_cnpj').on(t.actorId,t.cnpj)]);

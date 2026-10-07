@@ -1,3 +1,4 @@
+import {companyScope} from '@/lib/companies/server';
 import {getDb} from '@/db';
 import {shopeeConnections,shopeeTokenRefreshes} from '@/db/schema';
 import {and,eq,lte} from 'drizzle-orm';
@@ -11,7 +12,7 @@ export class TokenRefreshError extends Error{
  constructor(code:string,diagnostic:Record<string,unknown>={},status=502){super(code);this.code=code;this.diagnostic=diagnostic;this.status=status}
 }
 export async function ensureAccessToken(actorId:string,connectionId:string,c:{partnerId:number;master?:string;secret?:string},force=false){
- const db=getDb(),scope=and(eq(shopeeConnections.id,connectionId),eq(shopeeConnections.actorId,actorId),eq(shopeeConnections.environment,'sandbox'));
+ const db=getDb(),scope=and(eq(shopeeConnections.id,connectionId),await companyScope(actorId),eq(shopeeConnections.environment,'sandbox'));
  async function current(){const [row]=await db.select().from(shopeeConnections).where(scope).limit(1);if(!row||row.partnerId!==c.partnerId)throw new TokenRefreshError('shop_not_connected',{},404);return row}
  async function decode(row:typeof shopeeConnections.$inferSelect){try{const v=await decryptSecret(c.master!,row.tokensCiphertext,`${actorId}:sandbox:${row.shopId}`) as {access_token?:unknown;refresh_token?:unknown};if(typeof v?.access_token!=='string'||!v.access_token||typeof v.refresh_token!=='string'||!v.refresh_token)throw Error();return {access_token:v.access_token,refresh_token:v.refresh_token}}catch{throw new TokenRefreshError('credential_decryption_failed')}}
  let row=await current();

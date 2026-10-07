@@ -1,3 +1,4 @@
+import {companyScope} from '@/lib/companies/server';
 import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
@@ -8,7 +9,7 @@ import {readCredentialBody} from '@/lib/shopee/credential-input';
 import {PRODUCT_PAGE_SIZE,productPage,productDetails,productListShape,ProductResponseError} from '@/lib/shopee/products';
 import {queryShop,ShopeeQueryError} from '@/lib/shopee/client';
 async function owned(actorId:string,shopId:number){
- return (await getDb().select().from(shopeeConnections).where(and(eq(shopeeConnections.actorId,actorId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1))[0];
+ return (await getDb().select().from(shopeeConnections).where(and(await companyScope(actorId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1))[0];
 }
 export async function GET(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);

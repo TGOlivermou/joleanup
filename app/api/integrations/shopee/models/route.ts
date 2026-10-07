@@ -1,3 +1,4 @@
+import {companyScope} from '@/lib/companies/server';
 import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
@@ -11,7 +12,7 @@ import {modelDetails,ModelResponseError} from '@/lib/shopee/models';
 const validId=(value:unknown):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>0;
 async function owned(actorId:string,shopId:number,itemId:number){
  const db=getDb();
- const [connection]=await db.select().from(shopeeConnections).where(and(eq(shopeeConnections.actorId,actorId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1);
+ const [connection]=await db.select().from(shopeeConnections).where(and(await companyScope(actorId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1);
  if(!connection)return null;
  const [product]=await db.select({hasModels:shopeeProducts.hasModels,name:shopeeProducts.name}).from(shopeeProducts).where(and(eq(shopeeProducts.connectionId,connection.id),eq(shopeeProducts.itemId,itemId))).limit(1);
  return product?{connection,product}:null;

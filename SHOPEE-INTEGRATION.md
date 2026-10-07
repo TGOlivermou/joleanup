@@ -56,3 +56,12 @@ O servidor renova tokens durante as consultas de loja, produtos, variações e p
 A tela Todos os pedidos consulta registros próprios importados. A importação usa uma janela fixa dos últimos sete dias por execução, páginas de até vinte pedidos e cursor persistido. A página completa é validada antes de gravar pedidos, itens e checkpoint em uma transação D1. Não são armazenados payloads brutos, nomes de compradores, telefones, endereços ou observações livres. São salvos identificador, status, moeda, valor, datas e dados dos itens selecionados. Consultas e importações exigem autenticação; mutações também validam origem. Uma página vazia explícita conclui uma importação sem apagar pedidos salvos.
 
 Validação em Shopee real ainda exige uma renovação e um pedido da loja Sandbox. Produção, envio de rascunhos de produtos, webhooks, documentos logísticos e emissão fiscal permanecem pendentes.
+
+
+## Empresas e escopo ativo
+
+O cadastro de empresas é persistido em D1 e vinculado ao usuário autenticado. Nome, atividade e CNPJ opcional (formato numérico e dígitos verificadores) podem ser editados; a validação de dígitos não confirma titularidade ou situação cadastral. A seleção usa cookie HttpOnly/Secure/SameSite=Lax e o servidor valida a propriedade a cada leitura. As conexões legadas são atribuídas à empresa principal do mesmo usuário, preservando os tokens e registros importados. Todas as rotas Shopee de leitura/edição/consulta exigem empresa ativa e usuário, incluindo renovação e OAuth. A tentativa OAuth também guarda a empresa: trocar de empresa durante a autorização exige reiniciar o fluxo.
+
+O aplicativo e chave Shopee existentes continuam exclusivos da empresa principal. Empresas adicionais iniciam vazias e não reutilizam os dados ou a chave dessa integração. A habilitação de conexão própria de outra empresa ainda é pendente. A integração da loja Jolean Modas também fica bloqueada fora da empresa principal. O cadastro cria uma empresa dentro da sessão atual, não um novo login de usuário.
+
+O antigo cadastro demonstrativo não persistia contas e não pode ser recuperado. O cadastro precisa ser repetido uma vez. O seletor fictício de Ateliê Serviços foi retirado. Os indicadores demonstrativos da tela inicial não aparecem em empresas secundárias. A seleção local de A1 foi retirada; upload criptografado e emissão fiscal não estão implementados.

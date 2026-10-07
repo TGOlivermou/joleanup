@@ -1,3 +1,4 @@
+import {companyScope} from '@/lib/companies/server';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
 import {shopeeConnections,shopeeOrders,shopeeOrderItems,shopeeOrderImports} from '@/db/schema';
@@ -8,7 +9,7 @@ import {readCredentialBody} from '@/lib/shopee/credential-input';
 import {queryShop,ShopeeQueryError} from '@/lib/shopee/client';
 import {orderPage,orderDetails,OrderResponseError} from '@/lib/shopee/orders';
 const validId=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0;
-async function owned(actorId:string,shopId:number){return (await getDb().select().from(shopeeConnections).where(and(eq(shopeeConnections.actorId,actorId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1))[0]}
+async function owned(actorId:string,shopId:number){return (await getDb().select().from(shopeeConnections).where(and(await companyScope(actorId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1))[0]}
 export async function GET(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);
  const u=new URL(request.url),shopId=Number(u.searchParams.get('shopId')),offset=Number(u.searchParams.get('offset')||0);if(!validId(shopId)||!Number.isSafeInteger(offset)||offset<0)return json({error:'invalid_request'},400);

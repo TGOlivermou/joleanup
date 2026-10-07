@@ -1,3 +1,4 @@
+import {activeCompany,primaryCompanyId} from '@/lib/companies/server';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
 import {shopeeCredentials,shopeeOAuthAttempts} from '@/db/schema';
@@ -8,6 +9,7 @@ import {validPartnerKey,readCredentialBody} from '@/lib/shopee/credential-input'
 export async function POST(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);
  if(!sameOrigin(request))return json({error:'invalid_origin'},403);
+ const company=await activeCompany(user.userId);if(company.id!==primaryCompanyId(user.userId))return json({error:'secondary_company_integration_pending'},409);
  const c=runtimeConfig();if(!c.masterReady||!c.partnerReady)return json({error:'encryption_configuration_pending'},503);
  let partnerKey:unknown;
  try{const body=await readCredentialBody(request) as {partnerKey?:unknown};partnerKey=body?.partnerKey}catch{return json({error:'invalid_body'},400)}

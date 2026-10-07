@@ -1,3 +1,4 @@
+import {companyScope} from '@/lib/companies/server';
 import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
@@ -15,7 +16,7 @@ export async function POST(request:Request){
  let shopId:number;
  try{const body=await readCredentialBody(request) as {shopId?:unknown};if(!body||typeof body.shopId!=='number'||!Number.isSafeInteger(body.shopId)||body.shopId<=0)throw Error();shopId=body.shopId}catch{return json({error:'invalid_shop_id'},400)}
  const db=getDb();
- const [connection]=await db.select().from(shopeeConnections).where(and(eq(shopeeConnections.actorId,user.userId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1);
+ const [connection]=await db.select().from(shopeeConnections).where(and(await companyScope(user.userId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1);
  if(!connection)return json({error:'shop_not_connected'},404);
  const c=await config(user.userId);if(!c.ready||c.partnerId!==connection.partnerId)return json({error:'server_configuration_pending'},503);
  let tokens:Awaited<ReturnType<typeof ensureAccessToken>>;

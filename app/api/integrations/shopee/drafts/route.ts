@@ -1,3 +1,4 @@
+import {companyScope} from '@/lib/companies/server';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
 import {shopeeConnections,shopeeProducts,shopeeModels,shopeeProductDrafts} from '@/db/schema';
@@ -10,7 +11,7 @@ export async function POST(request:Request){
  if(!sameOrigin(request))return json({error:'invalid_origin'},403);
  let body:{shopId:number;itemId:number;modelId:number;sourceSyncedAt:string;draftUpdatedAt:string|null;discard:boolean;values:unknown};
  try{body=await readCredentialBody(request) as typeof body;if(!body||![body.shopId,body.itemId].every(n=>typeof n==='number'&&Number.isSafeInteger(n)&&n>0)||typeof body.modelId!=='number'||!Number.isSafeInteger(body.modelId)||body.modelId<0||typeof body.sourceSyncedAt!=='string'||body.sourceSyncedAt.length>64||!(body.draftUpdatedAt===null||typeof body.draftUpdatedAt==='string'&&body.draftUpdatedAt.length<=64)||typeof body.discard!=='boolean')throw Error()}catch{return json({error:'invalid_request'},400)}
- const db=getDb();const [connection]=await db.select({id:shopeeConnections.id}).from(shopeeConnections).where(and(eq(shopeeConnections.actorId,user.userId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,body.shopId))).limit(1);
+ const db=getDb();const [connection]=await db.select({id:shopeeConnections.id}).from(shopeeConnections).where(and(await companyScope(user.userId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,body.shopId))).limit(1);
  if(!connection)return json({error:'not_found'},404);
  const productKey=and(eq(shopeeProducts.connectionId,connection.id),eq(shopeeProducts.itemId,body.itemId));
  const [product]=await db.select().from(shopeeProducts).where(productKey).limit(1);if(!product)return json({error:'not_found'},404);

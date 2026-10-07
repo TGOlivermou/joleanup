@@ -29,3 +29,6 @@ export const shopeeModels=sqliteTable('shopee_models',{
 export const shopeeModelSyncs=sqliteTable('shopee_model_syncs',{
  connectionId:text('connection_id').notNull(),itemId:integer('item_id').notNull(),syncedAt:text('synced_at'),lockUntil:integer('lock_until').notNull().default(0)
 },t=>[primaryKey({columns:[t.connectionId,t.itemId]}),foreignKey({columns:[t.connectionId,t.itemId],foreignColumns:[shopeeProducts.connectionId,shopeeProducts.itemId]})]);
+export const shopeeProductDrafts=sqliteTable('shopee_product_drafts',{
+ connectionId:text('connection_id').notNull(),itemId:integer('item_id').notNull(),modelId:integer('model_id').notNull().default(0),name:text('name'),sku:text('sku'),price:real('price'),stock:integer('stock'),sourceSyncedAt:text('source_synced_at').notNull(),updatedAt:text('updated_at').notNull()
+},t=>[primaryKey({columns:[t.connectionId,t.itemId,t.modelId]}),foreignKey({columns:[t.connectionId,t.itemId],foreignColumns:[shopeeProducts.connectionId,shopeeProducts.itemId]})]);

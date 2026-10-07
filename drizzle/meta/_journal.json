@@ -43,6 +43,13 @@
       "when": 1791378147308,
       "tag": "0005_amazing_gertrude_yorkes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1791384569493,
+      "tag": "0006_white_vision",
+      "breakpoints": true
     }
   ]
 }

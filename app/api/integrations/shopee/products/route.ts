@@ -1,7 +1,7 @@
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
-import {shopeeConnections,shopeeProducts,shopeeProductImports} from '@/db/schema';
-import {and,eq,lte,asc,count} from 'drizzle-orm';
+import {shopeeConnections,shopeeProducts,shopeeProductImports,shopeeProductDrafts} from '@/db/schema';
+import {and,eq,lte,asc,desc,count,or,like,sql} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
 import {decryptSecret} from '@/lib/shopee/crypto';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
@@ -15,9 +15,13 @@ export async function GET(request:Request){
  const url=new URL(request.url),shopId=Number(url.searchParams.get('shopId')),offset=Number(url.searchParams.get('offset')||0);
  if(!Number.isSafeInteger(shopId)||shopId<=0||!Number.isSafeInteger(offset)||offset<0)return json({error:'invalid_request'},400);
  const connection=await owned(user.userId,shopId);if(!connection)return json({error:'shop_not_connected'},404);
- const db=getDb(),filter=eq(shopeeProducts.connectionId,connection.id);
- const [total]=await db.select({value:count()}).from(shopeeProducts).where(filter);
- const products=await db.select({itemId:shopeeProducts.itemId,name:shopeeProducts.name,sku:shopeeProducts.sku,status:shopeeProducts.status,currency:shopeeProducts.currency,priceMin:shopeeProducts.priceMin,priceMax:shopeeProducts.priceMax,totalStock:shopeeProducts.totalStock,hasModels:shopeeProducts.hasModels,syncedAt:shopeeProducts.syncedAt}).from(shopeeProducts).where(filter).orderBy(asc(shopeeProducts.itemId)).limit(20).offset(offset);
+ const db=getDb(),search=(url.searchParams.get('q')||'').trim().slice(0,100),activeOnly=url.searchParams.get('active')==='1';
+ const join=and(eq(shopeeProductDrafts.connectionId,shopeeProducts.connectionId),eq(shopeeProductDrafts.itemId,shopeeProducts.itemId),eq(shopeeProductDrafts.modelId,0));
+ const filter=and(eq(shopeeProducts.connectionId,connection.id),...(activeOnly?[eq(shopeeProducts.status,'NORMAL')]:[]),...(search?[or(like(shopeeProducts.name,`%${search}%`),like(shopeeProducts.sku,`%${search}%`),like(shopeeProductDrafts.name,`%${search}%`),like(shopeeProductDrafts.sku,`%${search}%`),eq(shopeeProducts.itemId,Number(search)||0))]:[]));
+ const order=url.searchParams.get('sort')||'name';
+ const sorting=order==='sku'?asc(sql`coalesce(${shopeeProductDrafts.sku},${shopeeProducts.sku})`):order==='recent'?desc(shopeeProducts.syncedAt):asc(sql`coalesce(${shopeeProductDrafts.name},${shopeeProducts.name}) collate nocase`);
+ const [total]=await db.select({value:count()}).from(shopeeProducts).leftJoin(shopeeProductDrafts,join).where(filter);
+ const products=await db.select({itemId:shopeeProducts.itemId,name:shopeeProducts.name,sku:shopeeProducts.sku,status:shopeeProducts.status,currency:shopeeProducts.currency,priceMin:shopeeProducts.priceMin,priceMax:shopeeProducts.priceMax,totalStock:shopeeProducts.totalStock,hasModels:shopeeProducts.hasModels,syncedAt:shopeeProducts.syncedAt,draftName:shopeeProductDrafts.name,draftSku:shopeeProductDrafts.sku,draftPrice:shopeeProductDrafts.price,draftStock:shopeeProductDrafts.stock,draftUpdatedAt:shopeeProductDrafts.updatedAt,draftSourceSyncedAt:shopeeProductDrafts.sourceSyncedAt}).from(shopeeProducts).leftJoin(shopeeProductDrafts,join).where(filter).orderBy(sorting,asc(shopeeProducts.itemId)).limit(20).offset(offset);
  const [run]=await db.select({nextOffset:shopeeProductImports.nextOffset,hasNext:shopeeProductImports.hasNext,totalReported:shopeeProductImports.totalReported,importedInRun:shopeeProductImports.importedInRun,syncedAt:shopeeProductImports.syncedAt}).from(shopeeProductImports).where(eq(shopeeProductImports.connectionId,connection.id));
  return json({products,total:total.value,offset,hasMore:offset+products.length<total.value,run:run||null});
 }

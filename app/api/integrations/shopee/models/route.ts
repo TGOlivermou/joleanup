@@ -1,11 +1,12 @@
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
-import {shopeeConnections,shopeeProducts,shopeeModels,shopeeModelSyncs} from '@/db/schema';
+import {shopeeConnections,shopeeProducts,shopeeModels,shopeeModelSyncs,shopeeProductDrafts} from '@/db/schema';
 import {and,eq,lte,asc} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
 import {decryptSecret} from '@/lib/shopee/crypto';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
 import {queryShop,ShopeeQueryError} from '@/lib/shopee/client';
+import {compareModelLabels} from '@/lib/shopee/catalog-edit';
 import {modelDetails,ModelResponseError} from '@/lib/shopee/models';
 const validId=(value:unknown):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>0;
 async function owned(actorId:string,shopId:number,itemId:number){
@@ -22,9 +23,9 @@ export async function GET(request:Request){
  const result=await owned(user.userId,shopId,itemId);if(!result)return json({error:'product_not_imported'},404);
  const {connection,product}=result,db=getDb();
  const filter=and(eq(shopeeModels.connectionId,connection.id),eq(shopeeModels.itemId,itemId));
- const models=await db.select({modelId:shopeeModels.modelId,label:shopeeModels.label,sku:shopeeModels.sku,status:shopeeModels.status,currency:shopeeModels.currency,priceMin:shopeeModels.priceMin,priceMax:shopeeModels.priceMax,availableStock:shopeeModels.availableStock,syncedAt:shopeeModels.syncedAt}).from(shopeeModels).where(filter).orderBy(asc(shopeeModels.modelId));
+ const models=await db.select({modelId:shopeeModels.modelId,label:shopeeModels.label,sku:shopeeModels.sku,status:shopeeModels.status,currency:shopeeModels.currency,priceMin:shopeeModels.priceMin,priceMax:shopeeModels.priceMax,availableStock:shopeeModels.availableStock,syncedAt:shopeeModels.syncedAt,draftSku:shopeeProductDrafts.sku,draftPrice:shopeeProductDrafts.price,draftStock:shopeeProductDrafts.stock,draftUpdatedAt:shopeeProductDrafts.updatedAt,draftSourceSyncedAt:shopeeProductDrafts.sourceSyncedAt}).from(shopeeModels).leftJoin(shopeeProductDrafts,and(eq(shopeeProductDrafts.connectionId,shopeeModels.connectionId),eq(shopeeProductDrafts.itemId,shopeeModels.itemId),eq(shopeeProductDrafts.modelId,shopeeModels.modelId))).where(filter).orderBy(asc(shopeeModels.modelId));
  const [sync]=await db.select({syncedAt:shopeeModelSyncs.syncedAt}).from(shopeeModelSyncs).where(and(eq(shopeeModelSyncs.connectionId,connection.id),eq(shopeeModelSyncs.itemId,itemId))).limit(1);
- return json({hasModels:product.hasModels,models,syncedAt:sync?.syncedAt||null});
+ return json({hasModels:product.hasModels,models:models.sort(compareModelLabels),syncedAt:sync?.syncedAt||null});
 }
 export async function POST(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);

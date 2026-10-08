@@ -47,3 +47,6 @@ export const shopeeOrderImports=sqliteTable('shopee_order_imports',{
 export const companies=sqliteTable('companies',{
  id:text('id').primaryKey(),actorId:text('actor_id').notNull(),name:text('name').notNull(),cnpj:text('cnpj'),activity:text('activity').notNull(),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull()
 },t=>[index('idx_companies_actor').on(t.actorId),uniqueIndex('uq_companies_actor_cnpj').on(t.actorId,t.cnpj)]);
+export const shopeePushEvents=sqliteTable('shopee_push_events',{
+ id:text('id').primaryKey(),connectionId:text('connection_id').notNull().references(()=>shopeeConnections.id),orderSn:text('order_sn').notNull(),status:text('status').notNull(),eventTime:integer('event_time').notNull(),receivedAt:text('received_at').notNull(),result:text('result').notNull().default('received')
+},t=>[index('idx_shopee_push_connection_time').on(t.connectionId,t.eventTime)]);

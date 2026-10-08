@@ -2,7 +2,7 @@ import {companyScope} from '@/lib/companies/server';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
 import {shopeeConnections,shopeeOrders,shopeeOrderItems,shopeeOrderImports} from '@/db/schema';
-import {and,eq,lte,desc,inArray,count} from 'drizzle-orm';
+import {and,eq,lte,desc,inArray,count,lte as lessOrEqual} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
 import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
@@ -38,7 +38,7 @@ export async function POST(request:Request){
   const page=orderPage(await queryShop('/api/v2/order/get_order_list',{time_range_field:'create_time',time_from:String(timeFrom),time_to:String(timeTo),page_size:'20',...(cursor?{cursor}:{})},credentials),cursor);
   stage='order_details';const orders=page.ids.length?orderDetails(await queryShop('/api/v2/order/get_order_detail',{order_sn_list:page.ids.join(','),response_optional_fields:'item_list,total_amount'},credentials),page.ids):[];
   stage='order_storage';const syncedAt=new Date().toISOString(),importedInRun=(restart?0:run.importedInRun)+orders.length;
-  const mutations=orders.flatMap(({items,...o})=>[db.insert(shopeeOrders).values({connectionId:connection.id,...o,syncedAt}).onConflictDoUpdate({target:[shopeeOrders.connectionId,shopeeOrders.orderSn],set:{...o,syncedAt}}),db.delete(shopeeOrderItems).where(and(eq(shopeeOrderItems.connectionId,connection.id),eq(shopeeOrderItems.orderSn,o.orderSn))),...items.map(i=>db.insert(shopeeOrderItems).values({connectionId:connection.id,orderSn:o.orderSn,...i}))]);
+  const mutations=orders.flatMap(({items,...o})=>[db.insert(shopeeOrders).values({connectionId:connection.id,...o,syncedAt}).onConflictDoUpdate({target:[shopeeOrders.connectionId,shopeeOrders.orderSn],set:{...o,syncedAt},setWhere:lessOrEqual(shopeeOrders.updateTime,o.updateTime)}),db.delete(shopeeOrderItems).where(and(eq(shopeeOrderItems.connectionId,connection.id),eq(shopeeOrderItems.orderSn,o.orderSn))),...items.map(i=>db.insert(shopeeOrderItems).values({connectionId:connection.id,orderSn:o.orderSn,...i}))]);
   await db.batch([db.update(shopeeOrderImports).set({timeFrom,timeTo,cursor:page.nextCursor,hasNext:page.hasNext,importedInRun,syncedAt}).where(leaseKey),...mutations]);
   return json({received:orders.length,hasNext:page.hasNext,importedInRun});
  }catch(error){const diagnostic={stage,...(error instanceof ShopeeQueryError?{api:error.diagnostic}:{reason:error instanceof OrderResponseError?error.reason:stage==='order_storage'?'storage_failed':'processing_failed'})};return json({error:'order_import_failed',diagnostic},502)}

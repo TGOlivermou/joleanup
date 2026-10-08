@@ -75,3 +75,14 @@ Estoque usa uma tela dedicada de quantidades importadas de produtos ativos e var
 ## Navegação fiscal
 
 Notas fiscais não renderiza mais a esteira demonstrativa de pedidos. Ela exibe a empresa ativa, o CNPJ salvo e o estado real da emissão (não implementada), com acesso às configurações e aos pedidos. Todos os pedidos continua exibindo somente pedidos importados com status da Shopee. A antiga esteira com pedidos fictícios e impressão demonstrativa foi retirada do código do ERP; reservar estoque, emitir notas e preparar etiquetas oficiais ainda exigem implementação no backend.
+
+
+## Push de status — preparado, ativação externa pendente
+
+Receptor isolado: https://joleanup-shopee-events.tgolivermou.chatgpt.site/webhooks/shopee. O receptor inicia privado. Torná-lo público exige solicitação explícita de mudança de audiência. O ERP continua privado; a Shopee não pode fornecer a autenticação Sites do ERP. O receptor só aceita essa rota e encaminha bytes brutos para uma rota fixa do ERP. O token de serviço e uma chave específica da ponte ficam em segredos nativos do receptor. Não há página, armazenamento ou leitura de dados nesse receptor. O token de serviço permite atravessar a barreira Sites, mas não fornece identidade de usuário. As demais rotas de dados continuam exigindo identidade.
+
+O endpoint interno também exige chave da ponte e verifica HMAC-SHA256 sobre Push URL exata + separador `|` + bytes originais, usando a chave Shopee criptografada da loja Sandbox conectada. O header Shopee esperado é Authorization com hex de 64 caracteres, transportado internamente como X-Shopee-Authorization. Parser, timestamp, tamanho máximo 16 KiB e timeout são validados. Apenas código 3 com status conhecido é aplicado. Dados brutos, compradores e assinaturas não são persistidos. Outros códigos assinados são ignorados com 204.
+
+Eventos são normalizados e identificados por conexão, pedido, status e horário, impedindo reprocessamento. Gravação e atualização do status ocorrem em transação. Só eventos estritamente mais novos mudam o status; conflitos no mesmo horário são marcados para conferência. Pedidos ausentes ficam aguardando importação; não se criam itens a partir do push. GET de histórico exige usuário e empresa ativa, retorna até 25 eventos. Registros de eventos são expurgados após 90 dias durante recepção. O funcionamento com assinatura e formato reais da Shopee permanece pendente de teste após ativação pública do receptor e configuração de Push URL.
+
+A publicação do receptor como público não habilita produção Shopee ou emissão fiscal. O estado de ativação externa é informado por SHOPEE_PUSH_ENABLED. Não definir true antes da mudança de audiência e configuração confirmada.

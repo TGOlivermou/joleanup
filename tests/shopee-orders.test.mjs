@@ -15,3 +15,10 @@ test('incomplete or unrelated order batches fail before storing any page',()=>{
  for(const list of [[],[{...order,order_sn:'OTHER'}],[{...order,item_list:null}],[{...order,item_list:[{...order.item_list[0],model_quantity_purchased:0}]}],[{...order,create_time:'100'}]])assert.throws(()=>orderDetails({response:{order_list:list}},['TEST001']));
  assert.throws(()=>orderDetails({response:{order_list:[order,order]}},['TEST001','OTHER']));
 });
+test('order photos accept HTTPS and degrade safely for missing or unsafe URLs',()=>{
+ for(const [url,expected] of [['https://example.com/product.jpg','https://example.com/product.jpg'],['http://example.com/a',null],['javascript:alert(1)',null],['https://user:secret@example.com/a',null],[undefined,null]]){
+ const withImage={...order,item_list:[{...order.item_list[0],image_info:{image_url:url}}]};
+ assert.equal(orderDetails({response:{order_list:[withImage]}},['TEST001'])[0].items[0].imageUrl,expected);
+ }
+ assert.equal(orderDetails({response:{order_list:[order]}},['TEST001'])[0].items[0].imageUrl,null);
+});

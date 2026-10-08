@@ -1,0 +1,1 @@
+ALTER TABLE `shopee_order_items` ADD `image_url` text;

@@ -70,3 +70,8 @@ O antigo cadastro demonstrativo não persistia contas e não pode ser recuperado
 ## Correção da navegação de estoque
 
 Estoque usa uma tela dedicada de quantidades importadas de produtos ativos e variações, com paginação e escopo da empresa. Não usa a esteira demonstrativa de pedidos. As quantidades exibidas são da Shopee importada; alterações de rascunho não são tratadas como estoque confirmado. Recarregar lê o banco; consultar a Shopee continua no catálogo e nas variações. O botão Renovar conexão também está na central Marketplaces, com data de validade e mensagem de resultado. A navegação oferece Conexão Shopee como acesso direto à configuração completa.
+
+
+## Navegação fiscal
+
+Notas fiscais não renderiza mais a esteira demonstrativa de pedidos. Ela exibe a empresa ativa, o CNPJ salvo e o estado real da emissão (não implementada), com acesso às configurações e aos pedidos. Todos os pedidos continua exibindo somente pedidos importados com status da Shopee. A antiga esteira com pedidos fictícios e impressão demonstrativa foi retirada do código do ERP; reservar estoque, emitir notas e preparar etiquetas oficiais ainda exigem implementação no backend.

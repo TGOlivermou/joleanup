@@ -65,3 +65,8 @@ O cadastro de empresas é persistido em D1 e vinculado ao usuário autenticado. 
 O aplicativo e chave Shopee existentes continuam exclusivos da empresa principal. Empresas adicionais iniciam vazias e não reutilizam os dados ou a chave dessa integração. A habilitação de conexão própria de outra empresa ainda é pendente. A integração da loja Jolean Modas também fica bloqueada fora da empresa principal. O cadastro cria uma empresa dentro da sessão atual, não um novo login de usuário.
 
 O antigo cadastro demonstrativo não persistia contas e não pode ser recuperado. O cadastro precisa ser repetido uma vez. O seletor fictício de Ateliê Serviços foi retirado. Os indicadores demonstrativos da tela inicial não aparecem em empresas secundárias. A seleção local de A1 foi retirada; upload criptografado e emissão fiscal não estão implementados.
+
+
+## Correção da navegação de estoque
+
+Estoque usa uma tela dedicada de quantidades importadas de produtos ativos e variações, com paginação e escopo da empresa. Não usa a esteira demonstrativa de pedidos. As quantidades exibidas são da Shopee importada; alterações de rascunho não são tratadas como estoque confirmado. Recarregar lê o banco; consultar a Shopee continua no catálogo e nas variações. O botão Renovar conexão também está na central Marketplaces, com data de validade e mensagem de resultado. A navegação oferece Conexão Shopee como acesso direto à configuração completa.

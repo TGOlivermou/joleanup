@@ -25,5 +25,5 @@ export async function postShop(path:string,payload:unknown,credentials:Parameter
  const response=await postShopResponse(path,payload,credentials);
  const {boundedBytes}=await import('./logistics');let body:unknown;
  try{body=JSON.parse(new TextDecoder().decode(await boundedBytes(response,65536)))}catch{throw new ShopeeQueryError({stage:'api_response',reason:'non_json',httpStatus:response.status})}
- const safe=tokenDiagnostic(response.status,body);if(!response.ok||safe.upstreamError){const detail=logisticsDiagnostic(body);const diagnostic={stage:'api_response',httpStatus:response.status,upstreamError:safe.upstreamError,...(detail.reason?{reason:detail.reason}:{}),...(detail.requestId?{requestId:detail.requestId}:{})};console.info('shopee_logistics_rejected',diagnostic);throw new ShopeeQueryError(diagnostic)}return body;
+ const safe=tokenDiagnostic(response.status,body);if(!response.ok||safe.upstreamError){const detail=logisticsDiagnostic(body);const diagnostic={stage:'api_response',httpStatus:response.status,upstreamError:detail.upstreamCode??safe.upstreamError,...(detail.reason?{reason:detail.reason}:{}),...(detail.requestId?{requestId:detail.requestId}:{})};console.info('shopee_logistics_rejected',diagnostic);throw new ShopeeQueryError(diagnostic)}return body;
 }

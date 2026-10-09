@@ -5,3 +5,9 @@ test('classifies common logistics rejections without disclosing the upstream mes
  }
  assert.deepEqual(logisticsDiagnostic({error:'private-code',message:'private-message',request_id:'private-id'}),{reason:null,requestId:null});
 });
+
+test('retains technical logistics identifiers but rejects opaque strings and free text',()=>{
+ for(const error of ['logistics.error','error.order_not_found','error_invalid_order_status','common.error'])assert.equal(logisticsDiagnostic({error}).upstreamCode,error);
+ assert.equal(logisticsDiagnostic({error:10001}).upstreamCode,'shopee_error_10001');
+ for(const error of ['access_token','error.'+'a'.repeat(50),'error.secret12345678','buyer@example.test','private-code',{code:'private'}])assert.equal(logisticsDiagnostic({error}).upstreamCode,undefined);
+});

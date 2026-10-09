@@ -6,7 +6,7 @@ import {and,eq,lte} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
 import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
-import {queryShop,postShop,postShopResponse,ShopeeQueryError} from '@/lib/shopee/client';
+import {queryShop,postShop,postShopResponse,readDocumentParameters,ShopeeQueryError} from '@/lib/shopee/client';
 import {packageList,chooseDocument,documentResult,taskStatus,optionalTrackingNumber,validPackage,documentType,boundedBytes,isPdf,LogisticsResponseError} from '@/lib/shopee/logistics';
 import {tokenDiagnostic} from '@/lib/shopee/diagnostic';
 export async function POST(request:Request){
@@ -34,7 +34,7 @@ export async function POST(request:Request){
    for(const n of packages)await db.insert(documents).values({connectionId:connection.id,orderSn,packageNumber:n,updatedAt:new Date().toISOString()}).onConflictDoNothing();
    const existing=await current();if(existing.status==='READY'||existing.status==='PROCESSING')return json({status:existing.status,packageNumber});
    const reference={order_sn:orderSn,...(packageNumber?{package_number:packageNumber}:{})};
-   stage='document_parameters';const type=chooseDocument(await postShop('/api/v2/logistics/get_shipping_document_parameter',{order_list:[reference]},credentials),orderSn,packageNumber);
+   stage='document_parameters';const type=chooseDocument(await readDocumentParameters({order_list:[reference]},credentials),orderSn,packageNumber);
    stage='tracking';const tracking=optionalTrackingNumber(await queryShop('/api/v2/logistics/get_tracking_number',{order_sn:orderSn,...(packageNumber?{package_number:packageNumber}:{})},credentials));
    // Save before sending: a timeout can mean the remote task was created. Check it before retrying.
    await db.update(documents).set({documentType:type,status:'PROCESSING',errorCode:null,updatedAt:new Date().toISOString()}).where(key());

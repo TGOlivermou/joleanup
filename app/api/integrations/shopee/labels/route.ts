@@ -2,7 +2,7 @@ import {companyScope} from '@/lib/companies/server';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
 import {shopeeConnections,shopeeOrders,shopeeShippingDocuments as documents,shopeeLabelOperations as operations} from '@/db/schema';
-import {and,eq,lte} from 'drizzle-orm';
+import {and,eq,lte,isNull} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
 import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
@@ -55,6 +55,9 @@ export async function POST(request:Request){
   await db.update(documents).set({downloadedAt:new Date().toISOString(),updatedAt:new Date().toISOString()}).where(key());
   return new Response(bytes,{headers:{'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="shopee-${orderSn}${packageNumber?'-'+packageNumber:''}.pdf"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
  }catch(error){
+  if(stage==='document_status'&&packageNumber!==undefined&&error instanceof ShopeeQueryError&&error.diagnostic.httpStatus===200&&error.diagnostic.upstreamError==='logistics.shipping_document_should_print_first'){
+   await db.update(documents).set({status:'FAILED',errorCode:'document_task_missing',updatedAt:new Date().toISOString()}).where(and(eq(documents.connectionId,connection.id),eq(documents.orderSn,orderSn),eq(documents.packageNumber,packageNumber),isNull(documents.downloadedAt),isNull(documents.printedAt)));
+  }
   if(stage==='document_status'&&packageNumber!==undefined&&error instanceof LogisticsResponseError&&error.reason!=='unexpected_response'){await db.update(documents).set({status:'FAILED',errorCode:error.reason,updatedAt:new Date().toISOString()}).where(and(eq(documents.connectionId,connection.id),eq(documents.orderSn,orderSn),eq(documents.packageNumber,packageNumber)))}
   if(error instanceof TokenRefreshError)return json({error:error.code,diagnostic:error.diagnostic},error.status);
   return json({error:'label_failed',diagnostic:{stage,...(error instanceof ShopeeQueryError?{api:error.diagnostic}:{reason:error instanceof LogisticsResponseError?error.reason:'request_failed'})}},502);

@@ -1,14 +1,15 @@
 import {env} from 'cloudflare:workers';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
-import {shopeeConnections,shopeePushEvents,shopeeOrders} from '@/db/schema';
+import {shopeeConnections,shopeePushEvents,shopeeOrders,shopeeNotifications} from '@/db/schema';
 import {and,eq,lt,sql} from 'drizzle-orm';
 import {companyScope,primaryCompanyId} from '@/lib/companies/server';
 import {json,sameOrigin} from '@/lib/shopee/server';
 import {digest} from '@/lib/shopee/crypto';
+import {selectNotification,notificationIdentity} from '@/lib/shopee/event-selection.js';
 import {PUSH_STATUSES} from '@/lib/shopee/push';
 const RECEIVER='https://joleanup-shopee-events.tgolivermou.chatgpt.site/internal/events';
-type Event={id:string;shopId:number;orderSn:string;status:string;eventTime:number;receivedAt:string};
+type Event={fingerprint?:string;code?:number;entityType?:string;reference?:string|null;packageNumber?:string|null;itemId?:number|null;modelId?:number|null;id:string;shopId:number;orderSn:string;status:string;eventTime:number;receivedAt:string};
 async function parseEvents(response:Response){
  const length=response.headers.get('content-length');if(length&&Number(length)>32768)throw Error();
  const reader=response.body?.getReader();if(!reader)throw Error();const chunks:Uint8Array[]=[];let size=0;
@@ -26,6 +27,14 @@ export async function POST(request:Request){
  try{
   for(const event of data.events){
    const now=Math.floor(Date.now()/1000);
+   if(event.code&&event.code!==3){
+    const normalized=selectNotification({code:event.code,shop_id:event.shopId,timestamp:event.eventTime,data:{item_id:event.itemId,model_id:event.modelId,booking_sn:event.reference,ordersn:event.reference,package_number:event.packageNumber,status:event.status}},now);
+    if(!normalized||typeof event.fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(event.fingerprint)||!/^[a-f0-9]{64}$/.test(event.id)||await digest(notificationIdentity({...normalized,fingerprint:event.fingerprint}))!==event.id||typeof event.receivedAt!=='string'||!Number.isFinite(Date.parse(event.receivedAt)))throw Error();
+    const connection=connections.find(c=>c.shopId===normalized.shopId);if(!connection)continue;
+    const {shopId,...fields}=normalized,id=await digest(connection.id+':'+notificationIdentity({...normalized,fingerprint:event.fingerprint}));
+    await db.batch([db.delete(shopeeNotifications).where(lt(shopeeNotifications.eventTime,now-90*86400)),db.insert(shopeeNotifications).values({id,connectionId:connection.id,...fields,receivedAt:event.receivedAt}).onConflictDoNothing()]);
+    acknowledged.push(event.id);processed++;continue;
+   }
    if(!/^[a-f0-9]{64}$/.test(event.id)||!Number.isSafeInteger(event.shopId)||typeof event.orderSn!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(event.orderSn)||!PUSH_STATUSES.has(event.status)||!Number.isSafeInteger(event.eventTime)||event.eventTime<now-90*86400||event.eventTime>now+300||typeof event.receivedAt!=='string'||!Number.isFinite(Date.parse(event.receivedAt))||await digest(`${event.shopId}:3:${event.orderSn}:${event.status}:${event.eventTime}`)!==event.id)throw Error();
    const connection=connections.find(c=>c.shopId===event.shopId);if(!connection)continue;
    const id=await digest(`${connection.id}:3:${event.orderSn}:${event.status}:${event.eventTime}`),orderKey=and(eq(shopeeOrders.connectionId,connection.id),eq(shopeeOrders.orderSn,event.orderSn));

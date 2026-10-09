@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers';
 import {getDb} from '@/db';
-import {shopeeConnections,shopeeCredentials,shopeePushEvents,shopeeOrders} from '@/db/schema';
+import {shopeeConnections,shopeeCredentials,shopeePushEvents,shopeeOrders,shopeeNotifications} from '@/db/schema';
 import {and,eq,lte,desc,lt,sql} from 'drizzle-orm';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {companyScope,primaryCompanyId} from '@/lib/companies/server';
@@ -10,8 +10,9 @@ import {pushBody,selectedPush,verifyPush} from '@/lib/shopee/push';
 export async function GET(){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);
  const db=getDb(),events=await db.select({id:shopeePushEvents.id,shopId:shopeeConnections.shopId,orderSn:shopeePushEvents.orderSn,status:shopeePushEvents.status,eventTime:shopeePushEvents.eventTime,receivedAt:shopeePushEvents.receivedAt,result:shopeePushEvents.result}).from(shopeePushEvents).innerJoin(shopeeConnections,eq(shopeeConnections.id,shopeePushEvents.connectionId)).where(and(await companyScope(user.userId),eq(shopeeConnections.environment,'sandbox'))).orderBy(desc(shopeePushEvents.receivedAt)).limit(25);
+ const notifications=await db.select({id:shopeeNotifications.id,shopId:shopeeConnections.shopId,code:shopeeNotifications.code,entityType:shopeeNotifications.entityType,reference:shopeeNotifications.reference,packageNumber:shopeeNotifications.packageNumber,status:shopeeNotifications.status,eventTime:shopeeNotifications.eventTime,receivedAt:shopeeNotifications.receivedAt,reviewedAt:shopeeNotifications.reviewedAt}).from(shopeeNotifications).innerJoin(shopeeConnections,eq(shopeeConnections.id,shopeeNotifications.connectionId)).where(and(await companyScope(user.userId),eq(shopeeConnections.environment,'sandbox'),lte(shopeeNotifications.eventTime,Math.floor(Date.now()/1000)),sql`${shopeeNotifications.eventTime} >= ${Math.floor(Date.now()/1000)-90*86400}`)).orderBy(desc(shopeeNotifications.eventTime)).limit(50);
  const v=env as unknown as Record<string,string|undefined>;
- return json({events,callbackUrl:v.SHOPEE_PUSH_URL||null,activation:v.SHOPEE_PUSH_ENABLED==='true'?'configured':'receiver_access_pending',scope:'imported_order_status'});
+ return json({events,notifications,callbackUrl:v.SHOPEE_PUSH_URL||null,activation:v.SHOPEE_PUSH_ENABLED==='true'?'configured':'receiver_access_pending',scope:'imported_order_status'});
 }
 export async function POST(request:Request){
  const v=env as unknown as Record<string,string|undefined>,bridge=request.headers.get('x-jolean-webhook-bridge')||'',expected=v.SHOPEE_WEBHOOK_BRIDGE_KEY;

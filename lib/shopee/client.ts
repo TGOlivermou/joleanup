@@ -1,9 +1,10 @@
 import {sign} from './crypto';
 import {SANDBOX_API} from './shop';
 import {fetchShopInfo,requestFailureReason} from './transport';
+import {logisticsDiagnostic} from './logistics-diagnostic';
 import {tokenDiagnostic} from './diagnostic';
 export class ShopeeQueryError extends Error{
- constructor(public diagnostic:{stage:string;reason?:string;httpStatus?:number;upstreamError?:string|null}){super('shopee_query_failed')}
+ constructor(public diagnostic:{stage:string;reason?:string;httpStatus?:number;upstreamError?:string|null;requestId?:string|null}){super('shopee_query_failed')}
 }
 export async function queryShop(path:string,params:Record<string,string>,credentials:{partnerId:number;secret:string;shopId:number;accessToken:string}){
  const {partnerId,secret,shopId,accessToken}=credentials,timestamp=Math.floor(Date.now()/1000),url=new URL(SANDBOX_API+path);
@@ -24,5 +25,5 @@ export async function postShop(path:string,payload:unknown,credentials:Parameter
  const response=await postShopResponse(path,payload,credentials);
  const {boundedBytes}=await import('./logistics');let body:unknown;
  try{body=JSON.parse(new TextDecoder().decode(await boundedBytes(response,65536)))}catch{throw new ShopeeQueryError({stage:'api_response',reason:'non_json',httpStatus:response.status})}
- const safe=tokenDiagnostic(response.status,body);if(!response.ok||safe.upstreamError)throw new ShopeeQueryError({stage:'api_response',httpStatus:response.status,upstreamError:safe.upstreamError});return body;
+ const safe=tokenDiagnostic(response.status,body);if(!response.ok||safe.upstreamError){const detail=logisticsDiagnostic(body);const diagnostic={stage:'api_response',httpStatus:response.status,upstreamError:safe.upstreamError,...(detail.reason?{reason:detail.reason}:{}),...(detail.requestId?{requestId:detail.requestId}:{})};console.info('shopee_logistics_rejected',diagnostic);throw new ShopeeQueryError(diagnostic)}return body;
 }

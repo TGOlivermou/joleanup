@@ -7,7 +7,7 @@ import {config,json,sameOrigin} from '@/lib/shopee/server';
 import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {readCredentialBody} from '@/lib/shopee/credential-input';
 import {queryShop,postShop,postShopResponse,ShopeeQueryError} from '@/lib/shopee/client';
-import {packageList,chooseDocument,documentResult,taskStatus,trackingNumber,validPackage,documentType,boundedBytes,isPdf,LogisticsResponseError} from '@/lib/shopee/logistics';
+import {packageList,chooseDocument,documentResult,taskStatus,optionalTrackingNumber,validPackage,documentType,boundedBytes,isPdf,LogisticsResponseError} from '@/lib/shopee/logistics';
 import {tokenDiagnostic} from '@/lib/shopee/diagnostic';
 export async function POST(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);if(!sameOrigin(request))return json({error:'invalid_origin'},403);
@@ -35,10 +35,10 @@ export async function POST(request:Request){
    const existing=await current();if(existing.status==='READY'||existing.status==='PROCESSING')return json({status:existing.status,packageNumber});
    const reference={order_sn:orderSn,...(packageNumber?{package_number:packageNumber}:{})};
    stage='document_parameters';const type=chooseDocument(await postShop('/api/v2/logistics/get_shipping_document_parameter',{order_list:[reference]},credentials),orderSn,packageNumber);
-   stage='tracking';const tracking=trackingNumber(await queryShop('/api/v2/logistics/get_tracking_number',{order_sn:orderSn,...(packageNumber?{package_number:packageNumber}:{})},credentials));
+   stage='tracking';const tracking=optionalTrackingNumber(await queryShop('/api/v2/logistics/get_tracking_number',{order_sn:orderSn,...(packageNumber?{package_number:packageNumber}:{})},credentials));
    // Save before sending: a timeout can mean the remote task was created. Check it before retrying.
    await db.update(documents).set({documentType:type,status:'PROCESSING',errorCode:null,updatedAt:new Date().toISOString()}).where(key());
-   stage='create_document';try{documentResult(await postShop('/api/v2/logistics/create_shipping_document',{order_list:[{...reference,tracking_number:tracking,shipping_document_type:type}]},credentials),orderSn,packageNumber)}catch(error){if(error instanceof LogisticsResponseError)await db.update(documents).set({status:'FAILED',errorCode:error.reason,updatedAt:new Date().toISOString()}).where(key());throw error}
+   stage='create_document';try{documentResult(await postShop('/api/v2/logistics/create_shipping_document',{order_list:[{...reference,...(tracking?{tracking_number:tracking}:{}),shipping_document_type:type}]},credentials),orderSn,packageNumber)}catch(error){if(error instanceof LogisticsResponseError||(error instanceof ShopeeQueryError&&error.diagnostic.stage==='api_response'&&error.diagnostic.httpStatus!==429&&(error.diagnostic.httpStatus||500)<500))await db.update(documents).set({status:'FAILED',errorCode:error instanceof LogisticsResponseError?error.reason:'upstream_rejected',updatedAt:new Date().toISOString()}).where(key());throw error}
    return json({status:'PROCESSING',packageNumber});
   }
   const row=await current();if(!row||!documentType(row.documentType))return json({error:'prepare_required'},409);

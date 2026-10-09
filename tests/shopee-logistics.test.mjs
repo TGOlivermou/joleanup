@@ -35,3 +35,9 @@ test('PDF downloads require binary PDF content and enforce a byte ceiling',async
  await assert.rejects(()=>boundedBytes(new Response('too large',{headers:{'content-length':'5000'}}),8),/document_too_large/);
  await assert.rejects(()=>boundedBytes(new Response(new ReadableStream({start(c){c.enqueue(new Uint8Array(9));c.close()}})),8),/document_too_large/);
 });
+test('channels with early label support may be queried without an invented tracking number',async()=>{
+ const {optionalTrackingNumber}=await import('../lib/shopee/logistics.ts');
+ for(const tracking_number of ['',undefined,null])assert.equal(optionalTrackingNumber({response:{tracking_number}}),null);
+ assert.equal(optionalTrackingNumber({response:{tracking_number:'BR123'}}),'BR123');
+ assert.throws(()=>optionalTrackingNumber({response:{tracking_number:'unsafe&token=secret'}}));
+});

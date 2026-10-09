@@ -21,13 +21,16 @@ export async function GET(request:Request){
  const printing=sql`not (${printed}) and (${shopeeOrders.status} in ('READY_TO_SHIP', 'PROCESSED') or exists (select 1 from ${documents} where ${documents.connectionId} = ${shopeeOrders.connectionId} and ${documents.orderSn} = ${shopeeOrders.orderSn} and ${documents.status} = 'READY' and ${documents.printedAt} is null))`;
  const db=getDb(),status=(u.searchParams.get('status')||'').slice(0,64),filter=and(eq(shopeeOrders.connectionId,c.id),...(status?[eq(shopeeOrders.status,status)]:[]),...(stageStatuses[stage]?[inArray(shopeeOrders.status,stageStatuses[stage])]:[]),...(stage==='emit'?[sql`0 = 1`]:stage==='print'?[printing]:stage==='printed'?[printed]:[]));
  const orders=await db.select().from(shopeeOrders).where(filter).orderBy(desc(shopeeOrders.createTime),desc(shopeeOrders.orderSn)).limit(20).offset(offset);
- const items=orders.length?await db.select().from(shopeeOrderItems).where(and(eq(shopeeOrderItems.connectionId,c.id),inArray(shopeeOrderItems.orderSn,orders.map(o=>o.orderSn)))):[];
- const labelRows=orders.length?await db.select().from(documents).where(and(eq(documents.connectionId,c.id),inArray(documents.orderSn,orders.map(o=>o.orderSn)))):[];
- const counts=await db.select({status:shopeeOrders.status,total:count()}).from(shopeeOrders).where(eq(shopeeOrders.connectionId,c.id)).groupBy(shopeeOrders.status);
+ const ids=orders.map(o=>o.orderSn),pageIds=ids.length?inArray(shopeeOrderItems.orderSn,ids):sql`0 = 1`,labelIds=ids.length?inArray(documents.orderSn,ids):sql`0 = 1`;
+ const [items,labelRows,counts,runs]=await db.batch([
+  db.select().from(shopeeOrderItems).where(and(eq(shopeeOrderItems.connectionId,c.id),pageIds)),
+  db.select().from(documents).where(and(eq(documents.connectionId,c.id),labelIds)),
+  db.select({status:shopeeOrders.status,total:count(),print:sql<number>`sum(case when ${printing} then 1 else 0 end)`.mapWith(Number),printed:sql<number>`sum(case when ${printed} then 1 else 0 end)`.mapWith(Number)}).from(shopeeOrders).where(eq(shopeeOrders.connectionId,c.id)).groupBy(shopeeOrders.status),
+  db.select({hasNext:shopeeOrderImports.hasNext,importedInRun:shopeeOrderImports.importedInRun,syncedAt:shopeeOrderImports.syncedAt,timeFrom:shopeeOrderImports.timeFrom,timeTo:shopeeOrderImports.timeTo}).from(shopeeOrderImports).where(eq(shopeeOrderImports.connectionId,c.id))
+ ]);
  const stageCounts=Object.fromEntries(Object.entries(stageStatuses).map(([key,statuses])=>[key,counts.filter(v=>statuses.includes(v.status)).reduce((sum,v)=>sum+v.total,0)]));
- for(const [key,condition] of [['print',printing],['printed',printed]] as const){const [n]=await db.select({value:count()}).from(shopeeOrders).where(and(eq(shopeeOrders.connectionId,c.id),condition));stageCounts[key]=n.value}
- const [total]=await db.select({value:count()}).from(shopeeOrders).where(filter);
- const [run]=await db.select({hasNext:shopeeOrderImports.hasNext,importedInRun:shopeeOrderImports.importedInRun,syncedAt:shopeeOrderImports.syncedAt,timeFrom:shopeeOrderImports.timeFrom,timeTo:shopeeOrderImports.timeTo}).from(shopeeOrderImports).where(eq(shopeeOrderImports.connectionId,c.id));
+ stageCounts.print=counts.reduce((sum,v)=>sum+v.print,0);stageCounts.printed=counts.reduce((sum,v)=>sum+v.printed,0);
+ const matching=counts.filter(v=>(!status||v.status===status)&&(!stageStatuses[stage]||stageStatuses[stage].includes(v.status))),total={value:stage==='emit'?0:matching.reduce((sum,v)=>sum+(stage==='print'?v.print:stage==='printed'?v.printed:v.total),0)},run=runs[0];
  return json({orders:orders.map(({connectionId,...o})=>({...o,documents:labelRows.filter(d=>d.orderSn===o.orderSn).map(({connectionId,orderSn,errorCode,...d})=>d),items:items.filter(i=>i.orderSn===o.orderSn).sort((a,b)=>a.line-b.line).map(({connectionId,orderSn,...i})=>i)})),stageCounts,allTotal:counts.reduce((sum,v)=>sum+v.total,0),total:total.value,hasMore:offset+orders.length<total.value,run:run||null});
 }
 export async function POST(request:Request){

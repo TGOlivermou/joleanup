@@ -30,10 +30,11 @@ export function chooseDocument(value:unknown,orderSn:string,packageNumber:string
 export function taskStatus(value:unknown,orderSn:string,packageNumber:string){
  const r=documentResult(value,orderSn,packageNumber);if(!['READY','PROCESSING','FAILED'].includes(String(r.status)))throw new LogisticsResponseError('unexpected_response');return r.status as 'READY'|'PROCESSING'|'FAILED';
 }
-export function trackingNumber(value:unknown){
- const n=obj(obj(value).response).tracking_number;if(typeof n!=='string'||!n.trim())throw new LogisticsResponseError('tracking_not_ready');
+export function optionalTrackingNumber(value:unknown){
+ const n=obj(obj(value).response).tracking_number;if(n===undefined||n===null||n==='')return null;if(typeof n!=='string'||!n.trim())throw new LogisticsResponseError('unexpected_response');
  if(n.length>128||!/^[A-Za-z0-9 _-]+$/.test(n))throw new LogisticsResponseError('unexpected_response');return n;
 }
+export function trackingNumber(value:unknown){const n=optionalTrackingNumber(value);if(!n)throw new LogisticsResponseError('tracking_not_ready');return n}
 // Labels can contain personal data: pass bytes to the browser without persisting the PDF.
 export async function boundedBytes(response:Response,maximum:number){
  const length=response.headers.get('content-length');if(length&&Number(length)>maximum){await response.body?.cancel();throw new LogisticsResponseError('document_too_large')}

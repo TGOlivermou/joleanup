@@ -15,3 +15,14 @@ export async function queryShop(path:string,params:Record<string,string>,credent
  if(!result.ok||safe.upstreamError)throw new ShopeeQueryError({stage:'api_response',httpStatus:result.status,upstreamError:safe.upstreamError});
  return body;
 }
+export async function postShopResponse(path:string,payload:unknown,credentials:{partnerId:number;secret:string;shopId:number;accessToken:string}){
+ const {partnerId,secret,shopId,accessToken}=credentials,timestamp=Math.floor(Date.now()/1000),url=new URL(SANDBOX_API+path);
+ url.search=new URLSearchParams({partner_id:String(partnerId),timestamp:String(timestamp),access_token:accessToken,shop_id:String(shopId),sign:await sign(secret,`${partnerId}${path}${timestamp}${accessToken}${shopId}`)}).toString();
+ try{return await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'manual',signal:AbortSignal.timeout(15000)})}catch(error){throw new ShopeeQueryError({stage:'api_request',reason:requestFailureReason(error)})}
+}
+export async function postShop(path:string,payload:unknown,credentials:Parameters<typeof postShopResponse>[2]){
+ const response=await postShopResponse(path,payload,credentials);
+ const {boundedBytes}=await import('./logistics');let body:unknown;
+ try{body=JSON.parse(new TextDecoder().decode(await boundedBytes(response,65536)))}catch{throw new ShopeeQueryError({stage:'api_response',reason:'non_json',httpStatus:response.status})}
+ const safe=tokenDiagnostic(response.status,body);if(!response.ok||safe.upstreamError)throw new ShopeeQueryError({stage:'api_response',httpStatus:response.status,upstreamError:safe.upstreamError});return body;
+}

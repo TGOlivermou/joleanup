@@ -50,3 +50,9 @@ export const companies=sqliteTable('companies',{
 export const shopeePushEvents=sqliteTable('shopee_push_events',{
  id:text('id').primaryKey(),connectionId:text('connection_id').notNull().references(()=>shopeeConnections.id),orderSn:text('order_sn').notNull(),status:text('status').notNull(),eventTime:integer('event_time').notNull(),receivedAt:text('received_at').notNull(),result:text('result').notNull().default('received')
 },t=>[index('idx_shopee_push_connection_time').on(t.connectionId,t.eventTime)]);
+export const shopeeShippingDocuments=sqliteTable('shopee_shipping_documents',{
+ connectionId:text('connection_id').notNull(),orderSn:text('order_sn').notNull(),packageNumber:text('package_number').notNull().default(''),documentType:text('document_type'),status:text('status').notNull().default('NEW'),errorCode:text('error_code'),updatedAt:text('updated_at').notNull(),downloadedAt:text('downloaded_at'),printedAt:text('printed_at')
+},t=>[primaryKey({columns:[t.connectionId,t.orderSn,t.packageNumber]}),foreignKey({columns:[t.connectionId,t.orderSn],foreignColumns:[shopeeOrders.connectionId,shopeeOrders.orderSn]})]);
+export const shopeeLabelOperations=sqliteTable('shopee_label_operations',{
+ connectionId:text('connection_id').notNull(),orderSn:text('order_sn').notNull(),lockUntil:integer('lock_until').notNull().default(0),leaseId:text('lease_id')
+},t=>[primaryKey({columns:[t.connectionId,t.orderSn]}),foreignKey({columns:[t.connectionId,t.orderSn],foreignColumns:[shopeeOrders.connectionId,shopeeOrders.orderSn]})]);

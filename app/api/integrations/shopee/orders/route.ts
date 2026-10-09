@@ -1,7 +1,7 @@
 import {companyScope} from '@/lib/companies/server';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
-import {shopeeConnections,shopeeOrders,shopeeOrderItems,shopeeOrderImports} from '@/db/schema';
+import {shopeeConnections,shopeeOrders,shopeeOrderItems,shopeeOrderImports,shopeeShippingDocuments as documents} from '@/db/schema';
 import {and,eq,lte,desc,inArray,count,sql,lte as lessOrEqual} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
 import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
@@ -17,14 +17,18 @@ export async function GET(request:Request){
  const stage=u.searchParams.get('stage')||'';
  const stageStatuses:Record<string,string[]>={send:['READY_TO_SHIP','PROCESSED'],sent:['SHIPPED','TO_CONFIRM_RECEIVE'],delivered:['COMPLETED'],cancelled:['CANCELLED','IN_CANCEL']};
  if(stage&&!['emit','print','printed',...Object.keys(stageStatuses)].includes(stage))return json({error:'invalid_request'},400);
- const db=getDb(),status=(u.searchParams.get('status')||'').slice(0,64),filter=and(eq(shopeeOrders.connectionId,c.id),...(status?[eq(shopeeOrders.status,status)]:[]),...(stageStatuses[stage]?[inArray(shopeeOrders.status,stageStatuses[stage])]:[]),...(['emit','print','printed'].includes(stage)?[sql`0 = 1`]:[]));
+ const printed=sql`exists (select 1 from ${documents} where ${documents.connectionId} = ${shopeeOrders.connectionId} and ${documents.orderSn} = ${shopeeOrders.orderSn}) and not exists (select 1 from ${documents} where ${documents.connectionId} = ${shopeeOrders.connectionId} and ${documents.orderSn} = ${shopeeOrders.orderSn} and ${documents.printedAt} is null)`;
+ const printing=sql`not (${printed}) and (${shopeeOrders.status} in ('READY_TO_SHIP', 'PROCESSED') or exists (select 1 from ${documents} where ${documents.connectionId} = ${shopeeOrders.connectionId} and ${documents.orderSn} = ${shopeeOrders.orderSn} and ${documents.status} = 'READY' and ${documents.printedAt} is null))`;
+ const db=getDb(),status=(u.searchParams.get('status')||'').slice(0,64),filter=and(eq(shopeeOrders.connectionId,c.id),...(status?[eq(shopeeOrders.status,status)]:[]),...(stageStatuses[stage]?[inArray(shopeeOrders.status,stageStatuses[stage])]:[]),...(stage==='emit'?[sql`0 = 1`]:stage==='print'?[printing]:stage==='printed'?[printed]:[]));
  const orders=await db.select().from(shopeeOrders).where(filter).orderBy(desc(shopeeOrders.createTime),desc(shopeeOrders.orderSn)).limit(20).offset(offset);
  const items=orders.length?await db.select().from(shopeeOrderItems).where(and(eq(shopeeOrderItems.connectionId,c.id),inArray(shopeeOrderItems.orderSn,orders.map(o=>o.orderSn)))):[];
+ const labelRows=orders.length?await db.select().from(documents).where(and(eq(documents.connectionId,c.id),inArray(documents.orderSn,orders.map(o=>o.orderSn)))):[];
  const counts=await db.select({status:shopeeOrders.status,total:count()}).from(shopeeOrders).where(eq(shopeeOrders.connectionId,c.id)).groupBy(shopeeOrders.status);
  const stageCounts=Object.fromEntries(Object.entries(stageStatuses).map(([key,statuses])=>[key,counts.filter(v=>statuses.includes(v.status)).reduce((sum,v)=>sum+v.total,0)]));
+ for(const [key,condition] of [['print',printing],['printed',printed]] as const){const [n]=await db.select({value:count()}).from(shopeeOrders).where(and(eq(shopeeOrders.connectionId,c.id),condition));stageCounts[key]=n.value}
  const [total]=await db.select({value:count()}).from(shopeeOrders).where(filter);
  const [run]=await db.select({hasNext:shopeeOrderImports.hasNext,importedInRun:shopeeOrderImports.importedInRun,syncedAt:shopeeOrderImports.syncedAt,timeFrom:shopeeOrderImports.timeFrom,timeTo:shopeeOrderImports.timeTo}).from(shopeeOrderImports).where(eq(shopeeOrderImports.connectionId,c.id));
- return json({orders:orders.map(({connectionId,...o})=>({...o,items:items.filter(i=>i.orderSn===o.orderSn).sort((a,b)=>a.line-b.line).map(({connectionId,orderSn,...i})=>i)})),stageCounts,allTotal:counts.reduce((sum,v)=>sum+v.total,0),total:total.value,hasMore:offset+orders.length<total.value,run:run||null});
+ return json({orders:orders.map(({connectionId,...o})=>({...o,documents:labelRows.filter(d=>d.orderSn===o.orderSn).map(({connectionId,orderSn,errorCode,...d})=>d),items:items.filter(i=>i.orderSn===o.orderSn).sort((a,b)=>a.line-b.line).map(({connectionId,orderSn,...i})=>i)})),stageCounts,allTotal:counts.reduce((sum,v)=>sum+v.total,0),total:total.value,hasMore:offset+orders.length<total.value,run:run||null});
 }
 export async function POST(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);if(!sameOrigin(request))return json({error:'invalid_origin'},403);

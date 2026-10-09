@@ -11,3 +11,9 @@ test('retains technical logistics identifiers but rejects opaque strings and fre
  assert.equal(logisticsDiagnostic({error:10001}).upstreamCode,'shopee_error_10001');
  for(const error of ['access_token','error.'+'a'.repeat(50),'error.secret12345678','buyer@example.test','private-code',{code:'private'}])assert.equal(logisticsDiagnostic({error}).upstreamCode,undefined);
 });
+
+test('batch rejection selects the sole package cause without exposing buyer data',()=>{
+ const selected=logisticsDiagnostic({error:'common.batch_api_all_failed',response:{result_list:[{order_sn:'PRIVATE-ORDER',fail_error:'logistics.error',fail_message:'The package can not print now. PRIVATE BUYER'}]}});
+ assert.equal(selected.reason,'package_not_printable');assert.equal(selected.upstreamCode,'logistics.error');assert.equal(selected.failureScope,'package');assert.ok(!JSON.stringify(selected).includes('PRIVATE'));
+ const multiple=logisticsDiagnostic({error:'common.batch_api_all_failed',response:{result_list:[{fail_error:'error_tracking_empty'},{fail_error:'error_permission'}]}});assert.equal(multiple.reason,null);assert.equal(multiple.upstreamCode,'common.batch_api_all_failed');
+});

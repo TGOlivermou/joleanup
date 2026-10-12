@@ -1,5 +1,7 @@
 'use client';
-import {useState} from 'react';
+import {useState,useRef,useEffect} from 'react';
+import {runLabelFlow} from '@/lib/shopee/label-flow';
+import {openLabelPrintWindow,renderLabelForPrint} from '@/lib/shopee/label-print-browser';
 export type ShippingDocument={packageNumber:string;documentType:string|null;status:string;updatedAt:string;downloadedAt:string|null;printedAt:string|null};
 const documentLabels:Record<string,string>={NEW:'A preparar',PROCESSING:'Em preparação',READY:'Pronta para baixar',FAILED:'Falha na preparação'};
 type LabelReply={status?:string;error?:string;diagnostic?:{stage?:string;reason?:string;api?:{upstreamError?:string;reason?:string;httpStatus?:number;requestId?:string|null;attempts?:number}}};
@@ -14,7 +16,17 @@ function explanation(d:LabelReply){
  return 'A Shopee não confirmou esta operação. Seus pedidos e registros de impressão continuam salvos.';
 }
 export default function OrderLabels({shopId,orderSn,status,documents,disabled,onChanged}:{shopId:number;orderSn:string;status:string;documents:ShippingDocument[];disabled:boolean;onChanged:()=>Promise<void>}){
+ const running=useRef(false),mounted=useRef(true);useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[diagnostic,setDiagnostic]=useState(''),[confirm,setConfirm]=useState<string|null>(null);
+ async function generateAndPrint(packageNumber?:string){
+  if(running.current||busy||disabled)return;let printWindow:Window;try{printWindow=openLabelPrintWindow()}catch{setMessage('Permita abrir a janela de impressão no navegador e tente novamente. Nenhuma operação foi enviada à Shopee.');return}
+  running.current=true;setBusy(true);setDiagnostic('');setConfirm(null);
+  const fail=(d:LabelReply)=>{setMessage(explanation(d));setDiagnostic([d.diagnostic?.stage,d.diagnostic?.reason||d.diagnostic?.api?.reason||d.diagnostic?.api?.upstreamError||d.error].filter(Boolean).join(' · '));throw Error('upstream_label_failed')};
+  try{const result=await runLabelFlow(async(action,number)=>{if(!mounted.current||printWindow.closed)throw Error('print_window_closed');const r=await fetch('/api/integrations/shopee/labels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shopId,orderSn,action,...(number!==undefined?{packageNumber:number}:{})})});if(action==='download'&&r.ok&&r.headers.get('content-type')?.includes('application/pdf'))return r.blob();const d=await r.json() as LabelReply&{packageNumber?:string};if(!r.ok)fail(d);return d},ms=>new Promise(resolve=>setTimeout(resolve,ms)),setMessage,packageNumber);
+   setMessage('PDF recebido. Abrindo a impressão…');try{await renderLabelForPrint(printWindow,result.blob);setMessage('Etiqueta oficial aberta para impressão. Depois de imprimir, confirme o pacote abaixo.');setConfirm(result.packageNumber)}catch{const url=URL.createObjectURL(result.blob),a=document.createElement('a');a.href=url;a.download=`shopee-${orderSn}.pdf`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);if(!printWindow.closed)printWindow.close();setMessage('PDF oficial baixado. Abra o arquivo para imprimir; a visualização automática não ficou disponível.');setConfirm(result.packageNumber)}
+  }catch(e){if(!printWindow.closed)printWindow.close();if(e instanceof Error&&e.message!=='upstream_label_failed')setMessage(e.message==='document_processing'?'A Shopee ainda está preparando o PDF. A tarefa foi preservada; use Gerar e imprimir novamente para continuar a consulta.':e.message==='document_failed'?'A Shopee informou falha ao gerar a etiqueta. Confira o envio antes de tentar novamente.':'A operação não foi concluída. Atualize os pedidos para conferir antes de repetir.')}
+  finally{running.current=false;if(mounted.current){setBusy(false);try{await onChanged()}catch{}}}
+ }
  async function act(action:string,packageNumber?:string){
   if(busy||disabled)return;setBusy(true);setMessage(action==='prepare'?'Consultando os parâmetros na Shopee… Se houver demora, faremos uma nova tentativa automática. Aguarde até cerca de um minuto.':'Consultando a Shopee…');setDiagnostic('');
   try{
@@ -29,14 +41,14 @@ export default function OrderLabels({shopId,orderSn,status,documents,disabled,on
   }catch{setMessage('Não foi possível confirmar a operação. Atualize a lista antes de tentar novamente.')}finally{setBusy(false)}
  }
  const canPrepare=['READY_TO_SHIP','PROCESSED','SHIPPED','TO_CONFIRM_RECEIVE','COMPLETED'].includes(status);
- return <section className='order-labels' aria-label={`Etiquetas do pedido ${orderSn}`}><div className='order-labels-heading'><strong>Etiqueta oficial</strong>{!documents.length&&<button className='shopee-button secondary' disabled={busy||disabled||!canPrepare} onClick={()=>act('prepare')}>{busy?'Consultando…':'Preparar etiqueta'}</button>}</div>
+ return <section className='order-labels' aria-label={`Etiquetas do pedido ${orderSn}`}><div className='order-labels-heading'><strong>Etiqueta oficial</strong>{!documents.length&&<button className='shopee-button secondary' disabled={busy||disabled||!canPrepare} onClick={()=>void generateAndPrint()}>{busy?'Preparando…':'Gerar e imprimir'}</button>}</div>
  {!canPrepare&&!documents.length&&<p className='shopee-help'>Disponível quando o pedido estiver pronto para envio na Shopee.</p>}
- {documents.map((d,index)=><div className='order-label-row' key={d.packageNumber}><div><strong>Pacote {index+1}</strong>{d.packageNumber&&<small>{d.packageNumber}</small>}<span>{d.printedAt?'Impressão confirmada':documentLabels[d.status]||'A consultar'}{d.documentType=== 'THERMAL_AIR_WAYBILL'?' · Térmica':d.documentType==='NORMAL_AIR_WAYBILL'?' · Normal':''}</span>{d.printedAt&&<small>{new Date(d.printedAt).toLocaleString('pt-BR')}</small>}</div><div className='order-label-actions'>
+ {documents.map((d,index)=><div className='order-label-row' key={d.packageNumber}><div><strong>Pacote {index+1}</strong>{d.packageNumber&&<small>{d.packageNumber}</small>}<span>{d.printedAt?'Impressão confirmada':documentLabels[d.status]||'A consultar'}{d.documentType=== 'THERMAL_AIR_WAYBILL'?' · Térmica':d.documentType==='NORMAL_AIR_WAYBILL'?' · Normal':''}</span>{d.printedAt&&<small>{new Date(d.printedAt).toLocaleString('pt-BR')}</small>}</div><div className='order-label-actions'><button className='shopee-button primary' disabled={busy||disabled||!canPrepare} onClick={()=>void generateAndPrint(d.packageNumber)}>{d.printedAt?'Reimprimir etiqueta':'Gerar e imprimir'}</button>
  {(d.status==='NEW'||d.status==='FAILED')&&<button className='shopee-button secondary' disabled={busy||disabled} onClick={()=>act('prepare',d.packageNumber)}>Preparar etiqueta</button>}
  {d.documentType&&<button className='shopee-button secondary' disabled={busy||disabled} onClick={()=>act('check',d.packageNumber)}>Consultar etiqueta</button>}
  {d.status==='READY'&&<button className='shopee-button primary' disabled={busy||disabled} onClick={()=>act('download',d.packageNumber)}>Baixar PDF{d.printedAt?' novamente':''}</button>}
  {d.status==='READY'&&d.downloadedAt&&!d.printedAt&&<button className='shopee-button secondary' disabled={busy||disabled} onClick={()=>setConfirm(d.packageNumber)}>Confirmar impressão</button>}
  </div>{confirm===d.packageNumber&&<div className='order-print-confirm'><p>Você já imprimiu a etiqueta deste pacote?</p><button className='shopee-button primary' disabled={busy||disabled} onClick={()=>act('confirm',d.packageNumber)}>Sim, imprimi</button><button className='shopee-button secondary' disabled={busy} onClick={()=>setConfirm(null)}>Cancelar</button></div>}</div>)}
- {message&&<p className='shopee-message' role='status' aria-live='polite'>{message}</p>}{diagnostic&&<details className='order-label-diagnostic'><summary>Detalhe da consulta</summary><span>{diagnostic}</span></details>}
+ <p className='shopee-help'>Geração, consulta e abertura da impressão em uma ação, por pacote. A Shopee precisa liberar o envio. A impressão física exige confirmar a impressora no navegador.</p>{!documents.length&&confirm!==null&&<p>Atualize os pedidos para confirmar a impressão do pacote.</p>}{message&&<p className='shopee-message' role='status' aria-live='polite'>{message}</p>}{diagnostic&&<details className='order-label-diagnostic'><summary>Detalhe da consulta</summary><span>{diagnostic}</span></details>}
  </section>
 }

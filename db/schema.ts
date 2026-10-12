@@ -80,3 +80,6 @@ export const fiscalTestSummaries=sqliteTable('fiscal_test_summaries',{
 export const maintenanceRuns=sqliteTable('maintenance_runs',{
  id:text('id').primaryKey(),startedAt:text('started_at').notNull(),completedAt:text('completed_at').notNull(),ordersDeleted:integer('orders_deleted').notNull(),eventsDeleted:integer('events_deleted').notNull(),policyVersion:text('policy_version').notNull()
 },t=>[index('idx_maintenance_completed').on(t.completedAt)]);
+export const backgroundTasks=sqliteTable('background_tasks',{
+ id:text('id').primaryKey(),leaseId:text('lease_id'),lockUntil:integer('lock_until').notNull().default(0),lastStartedAt:text('last_started_at'),lastCompletedAt:text('last_completed_at'),lastStatus:text('last_status'),processed:integer('processed').notNull().default(0),ackPending:integer('ack_pending',{mode:'boolean'}).notNull().default(false)
+});

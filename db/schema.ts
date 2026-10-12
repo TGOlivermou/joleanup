@@ -65,3 +65,6 @@ export const fiscalCompanyProfiles=sqliteTable('fiscal_company_profiles',{
 export const fiscalProductProfiles=sqliteTable('fiscal_product_profiles',{
  companyId:text('company_id').notNull().references(()=>companies.id),connectionId:text('connection_id').notNull(),itemId:integer('item_id').notNull(),ncm:text('ncm').notNull().default(''),cest:text('cest').notNull().default(''),origin:text('origin').notNull().default(''),unit:text('unit').notNull().default(''),updatedAt:text('updated_at').notNull()
 },t=>[primaryKey({columns:[t.companyId,t.connectionId,t.itemId]}),foreignKey({columns:[t.connectionId,t.itemId],foreignColumns:[shopeeProducts.connectionId,shopeeProducts.itemId]})]);
+export const companyBranding=sqliteTable('company_branding',{
+ companyId:text('company_id').primaryKey().references(()=>companies.id),imageKey:text('image_key'),version:text('version'),updatedAt:text('updated_at'),lockUntil:integer('lock_until').notNull().default(0),leaseId:text('lease_id')
+});

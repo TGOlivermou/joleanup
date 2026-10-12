@@ -1,3 +1,5 @@
+import {activeCompany} from '@/lib/companies/server';
+import {limitOperation} from '@/lib/security/server';
 import {companyScope} from '@/lib/companies/server';
 import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
@@ -29,6 +31,7 @@ export async function GET(request:Request){
 export async function POST(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);
  if(!sameOrigin(request))return json({error:'invalid_origin'},403);
+ const rateCompany=await activeCompany(user.userId),limited=await limitOperation(user.userId,rateCompany.id,'product_import');if(limited)return limited;
  let shopId:number,restart:boolean;
  try{const body=await readCredentialBody(request) as {shopId?:unknown;restart?:unknown};if(!body||typeof body.shopId!=='number'||!Number.isSafeInteger(body.shopId)||body.shopId<=0||typeof body.restart!=='boolean')throw Error();shopId=body.shopId;restart=body.restart}catch{return json({error:'invalid_request'},400)}
  const connection=await owned(user.userId,shopId);if(!connection)return json({error:'shop_not_connected'},404);

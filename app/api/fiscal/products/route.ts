@@ -1,6 +1,8 @@
+import {limitOperation} from '@/lib/security/server';
+import {auditEntry} from '@/lib/security/policy';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
-import {fiscalProductProfiles as fiscal,shopeeProducts as products,shopeeConnections as connections} from '@/db/schema';
+import {securityAuditEvents,fiscalProductProfiles as fiscal,shopeeProducts as products,shopeeConnections as connections} from '@/db/schema';
 import {and,eq,asc,count,sql} from 'drizzle-orm';
 import {activeCompany} from '@/lib/companies/server';
 import {json,sameOrigin} from '@/lib/shopee/server';
@@ -25,5 +27,6 @@ export async function PUT(request:Request){
  const company=await activeCompany(user.userId);if(body.companyId!==company.id)return json({error:'company_changed'},409);const db=getDb();
  const [owned]=await db.select({id:products.itemId}).from(products).innerJoin(connections,eq(connections.id,products.connectionId)).where(and(eq(connections.actorId,user.userId),eq(connections.companyId,company.id),eq(products.connectionId,input.connectionId),eq(products.itemId,input.itemId))).limit(1);
  if(!owned)return json({error:'product_not_found'},404);
- const values={...input,updatedAt:new Date().toISOString()};await db.insert(fiscal).values({companyId:company.id,...values}).onConflictDoUpdate({target:[fiscal.companyId,fiscal.connectionId,fiscal.itemId],set:values});return json({ok:true});
+ const limited=await limitOperation(user.userId,company.id,'fiscal_write');if(limited)return limited;
+ const values={...input,updatedAt:new Date().toISOString()};await db.batch([db.insert(fiscal).values({companyId:company.id,...values}).onConflictDoUpdate({target:[fiscal.companyId,fiscal.connectionId,fiscal.itemId],set:values}),db.insert(securityAuditEvents).values(auditEntry(user.userId,company.id,'fiscal_product_saved'))]);return json({ok:true});
 }

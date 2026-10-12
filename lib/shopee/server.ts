@@ -24,5 +24,5 @@ export async function config(actorId:string){
  }
  return {...c,company,secret,ready:!!secret&&c.masterReady&&c.partnerReady,credentialError:false,keySaved:!!secret};
 }
-export function json(value:unknown,status=200){return Response.json(value,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}})}
+export function json(value:unknown,status=200){return Response.json(value,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}})}
 export function sameOrigin(request:Request){return request.headers.get('origin')===ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site'}

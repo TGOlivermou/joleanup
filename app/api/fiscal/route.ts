@@ -1,6 +1,8 @@
+import {limitOperation} from '@/lib/security/server';
+import {auditEntry} from '@/lib/security/policy';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
-import {fiscalCompanyProfiles as profiles} from '@/db/schema';
+import {fiscalCompanyProfiles as profiles,securityAuditEvents} from '@/db/schema';
 import {eq} from 'drizzle-orm';
 import {activeCompany} from '@/lib/companies/server';
 import {json,sameOrigin} from '@/lib/shopee/server';
@@ -16,7 +18,8 @@ export async function PUT(request:Request){
  let body:Record<string,unknown>,input:ReturnType<typeof profileInput>;
  try{body=await readCredentialBody(request) as Record<string,unknown>;input=profileInput(body)}catch(e){return json({error:e instanceof Error?e.message:'invalid_body'},400)}
  const company=await activeCompany(user.userId);if(body.companyId!==company.id)return json({error:'company_changed'},409);
+ const limited=await limitOperation(user.userId,company.id,'fiscal_write');if(limited)return limited;
  const values={...input,updatedAt:new Date().toISOString()};
- await getDb().insert(profiles).values({companyId:company.id,...values}).onConflictDoUpdate({target:profiles.companyId,set:values});
+ const db=getDb();await db.batch([db.insert(profiles).values({companyId:company.id,...values}).onConflictDoUpdate({target:profiles.companyId,set:values}),db.insert(securityAuditEvents).values(auditEntry(user.userId,company.id,'fiscal_company_saved'))]);
  return json({ok:true,pending:profilePending(input,company.cnpj),emissionEnabled:false});
 }

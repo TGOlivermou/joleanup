@@ -17,7 +17,7 @@ async function prepare(file:File){
   const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob||blob.size>200*1024)throw Error('Não foi possível preparar a logo dentro do tamanho permitido.');return blob;
  }finally{image.close()}
 }
-const errors:Record<string,string>={logo_busy:'Uma alteração da logo já está em andamento. Aguarde e tente novamente.',invalid_logo:'A imagem preparada não foi aceita. Escolha outro arquivo.',logo_too_large:'A imagem preparada ultrapassou o limite.',logo_storage_unavailable:'O armazenamento de logos está temporariamente indisponível.'};
+const errors:Record<string,string>={operation_rate_limited:'Muitas alterações em sequência. Aguarde até um minuto antes de tentar novamente.',logo_busy:'Uma alteração da logo já está em andamento. Aguarde e tente novamente.',invalid_logo:'A imagem preparada não foi aceita. Escolha outro arquivo.',logo_too_large:'A imagem preparada ultrapassou o limite.',logo_storage_unavailable:'O armazenamento de logos está temporariamente indisponível.'};
 export default function CompanyLogoBox({company,disabled,onChanged,onBusy}:{company?:Company;disabled:boolean;onChanged?:(url:string|null)=>void;onBusy:(value:boolean)=>void}){
  const [url,setUrl]=useState(company?.logoUrl??null),[draft,setDraft]=useState<Blob|null>(null),[preview,setPreview]=useState<string|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[drag,setDrag]=useState(false),[confirmRemove,setConfirmRemove]=useState(false);const input=useRef<HTMLInputElement>(null),running=useRef(false);
  useEffect(()=>setUrl(company?.logoUrl??null),[company?.logoUrl]);useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview)},[preview]);

@@ -1,0 +1,31 @@
+# Estado de segurança e preparação
+
+Este projeto opera com acesso privado ao proprietário e Shopee Sandbox. Não há liberação de emissão fiscal, Shopee em produção ou uso por terceiros. A tela **Segurança e privacidade** consulta o estado da empresa ativa e mantém as pendências abertas.
+
+## Controles implementados
+
+- Identidade nativa da hospedagem e autorização por conta e empresa nas integrações Shopee, cadastros fiscais e logos.
+- Verificação de origem nas gravações. Credenciais Shopee criptografadas no servidor com AES-GCM e contexto associado.
+- Entrada JSON limitada; upload de logo limitado, convertido no navegador e validado como PNG estático com dimensões, integridade e conteúdo descomprimido conferidos.
+- Arquivos de logo privados, separados por empresa. PDF de etiqueta entregue ao navegador sem persistência no ERP.
+- Leases por pedido e upload, tentativas limitadas apenas nas consultas de parâmetros. Criação de etiqueta não é repetida automaticamente.
+- Limites por conta, empresa e operação: cadastro e fiscal 30/minuto; logo 10/minuto; etiquetas 15/minuto; importações Shopee 10/minuto; catálogo da loja própria 6/minuto. O limite ocorre antes da chamada externa e devolve HTTP 429 com Retry-After. Contadores expirados são removidos durante as próximas operações.
+- Auditoria de gravações concluídas de empresa, cadastro fiscal e logo, na mesma transação D1 da alteração. Sem conteúdo de formulário, tokens, certificados, CNPJ, imagens ou dados de comprador no evento. A auditoria não cobre todas as rotas nem recupera histórico anterior à sua ativação.
+
+## Bloqueios antes da produção
+
+1. Emissor fiscal, A1 e regras tributárias por operação, inclusive alterações de layout aplicáveis; validação em homologação de autorização, XML e DANFE.
+2. Fluxo logístico e download de etiqueta oficial; o canal de teste retornou indisponibilidade dentro da Shopee.
+3. Rotina recorrente completa de retenção e descarte dos dados de compradores, cobrindo caches, exportações e backups. A política definida é até 90 dias, mas a execução completa ainda não está comprovada.
+4. Recuperação de dados, observabilidade, alertas e resposta a incidentes com evidências de teste.
+5. Revisão da proteção de borda e avaliação independente de segurança. Os limites do aplicativo não comprovam proteção DDoS.
+
+## Antes de equipe ou terceiros
+
+- Isolar o catálogo legado da loja própria por conta e empresa. Atualmente ele é exclusivo da operação privada do proprietário; não está preparado para SaaS.
+- Implementar e testar permissões de equipe, revogação e controles entre usuários.
+- Conectar consumo de eventos enquanto o ERP estiver fechado; hoje o receptor recebe e armazena, mas o consumo depende do painel.
+
+## Limites da verificação
+
+Testes de validação, migrações, transações, contadores, leases e compilação não substituem teste operacional com SEFAZ/Shopee, avaliação de segurança independente ou ensaio de restauração. Nenhuma conformidade ou prontidão para produção é declarada automaticamente por este painel.

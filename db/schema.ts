@@ -68,3 +68,9 @@ export const fiscalProductProfiles=sqliteTable('fiscal_product_profiles',{
 export const companyBranding=sqliteTable('company_branding',{
  companyId:text('company_id').primaryKey().references(()=>companies.id),imageKey:text('image_key'),version:text('version'),updatedAt:text('updated_at'),lockUntil:integer('lock_until').notNull().default(0),leaseId:text('lease_id')
 });
+export const securityAuditEvents=sqliteTable('security_audit_events',{
+ id:text('id').primaryKey(),companyId:text('company_id').notNull().references(()=>companies.id),actorId:text('actor_id').notNull(),action:text('action').notNull(),createdAt:text('created_at').notNull()
+},t=>[index('idx_security_audit_company_time').on(t.companyId,t.createdAt)]);
+export const operationRateLimits=sqliteTable('operation_rate_limits',{
+ id:text('id').primaryKey(),windowStart:integer('window_start').notNull(),count:integer('count').notNull(),expiresAt:integer('expires_at').notNull()
+},t=>[index('idx_operation_rate_expiry').on(t.expiresAt)]);

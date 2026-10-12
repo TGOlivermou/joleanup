@@ -1,3 +1,5 @@
+import {activeCompany} from '@/lib/companies/server';
+import {limitOperation} from '@/lib/security/server';
 import {companyScope} from '@/lib/companies/server';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
@@ -35,6 +37,7 @@ export async function GET(request:Request){
 }
 export async function POST(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);if(!sameOrigin(request))return json({error:'invalid_origin'},403);
+ const rateCompany=await activeCompany(user.userId),limited=await limitOperation(user.userId,rateCompany.id,'order_import');if(limited)return limited;
  let shopId:number,restart:boolean;try{const b=await readCredentialBody(request) as {shopId?:unknown;restart?:unknown};if(!validId(b?.shopId)||typeof b.restart!=='boolean')throw Error();shopId=b.shopId;restart=b.restart}catch{return json({error:'invalid_request'},400)}
  const connection=await owned(user.userId,shopId);if(!connection)return json({error:'shop_not_connected'},404);
  const c=await config(user.userId);if(!c.ready||c.partnerId!==connection.partnerId)return json({error:'server_configuration_pending'},503);

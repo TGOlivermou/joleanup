@@ -1,3 +1,5 @@
+import {activeCompany} from '@/lib/companies/server';
+import {limitOperation} from '@/lib/security/server';
 import {companyScope} from '@/lib/companies/server';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
@@ -11,6 +13,7 @@ import {packageList,chooseDocument,documentResult,taskStatus,optionalTrackingNum
 import {tokenDiagnostic} from '@/lib/shopee/diagnostic';
 export async function POST(request:Request){
  const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);if(!sameOrigin(request))return json({error:'invalid_origin'},403);
+ const rateCompany=await activeCompany(user.userId),limited=await limitOperation(user.userId,rateCompany.id,'labels');if(limited)return limited;
  let shopId:number,orderSn:string,action:string,packageNumber:string|undefined;
  try{const b=await readCredentialBody(request) as Record<string,unknown>;if(!Number.isSafeInteger(b.shopId)||Number(b.shopId)<=0||typeof b.orderSn!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(b.orderSn)||!['prepare','check','download','confirm'].includes(String(b.action))||(b.packageNumber!==undefined&&!validPackage(b.packageNumber)))throw Error();shopId=Number(b.shopId);orderSn=b.orderSn;action=String(b.action);packageNumber=b.packageNumber as string|undefined}catch{return json({error:'invalid_request'},400)}
  const db=getDb();const [connection]=await db.select().from(shopeeConnections).where(and(await companyScope(user.userId),eq(shopeeConnections.environment,'sandbox'),eq(shopeeConnections.shopId,shopId))).limit(1);if(!connection)return json({error:'shop_not_connected'},404);

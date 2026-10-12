@@ -29,3 +29,9 @@ Este projeto opera com acesso privado ao proprietário e Shopee Sandbox. Não h�
 ## Limites da verificação
 
 Testes de validação, migrações, transações, contadores, leases e compilação não substituem teste operacional com SEFAZ/Shopee, avaliação de segurança independente ou ensaio de restauração. Nenhuma conformidade ou prontidão para produção é declarada automaticamente por este painel.
+
+## Privacidade dos cadastros
+
+As consultas gerais de empresas devolvem CNPJ mascarado. CNPJ completo e dados fiscais completos só são carregados por ações explícitas de edição autorizadas no servidor e registradas no histórico. Inscrição estadual e endereço são ocultados na consulta fiscal comum. O nome comercial, a logo, a UF e os campos operacionais necessários permanecem visíveis. Não existe alegação de máscara normativa universal nem de anonimização: o dado original continua necessário para cadastro e futura emissão.
+
+A seleção do emissor permanece aberta; a guia Homologação oferece documentação e requisitos. Nenhum plano foi contratado e nenhum certificado ou token fiscal é coletado por esta preparação.

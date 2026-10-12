@@ -77,3 +77,6 @@ export const operationRateLimits=sqliteTable('operation_rate_limits',{
 export const fiscalTestSummaries=sqliteTable('fiscal_test_summaries',{
  id:text('id').primaryKey(),companyId:text('company_id').notNull().references(()=>companies.id),keyHash:text('key_hash').notNull(),keyMasked:text('key_masked').notNull(),number:integer('number').notNull(),series:integer('series').notNull(),issuedAt:text('issued_at').notNull(),totalCents:integer('total_cents').notNull(),protocolMasked:text('protocol_masked').notNull(),sourceHash:text('source_hash').notNull(),importedAt:text('imported_at').notNull()
 },t=>[uniqueIndex('uq_fiscal_test_company_key').on(t.companyId,t.keyHash),index('idx_fiscal_test_company_time').on(t.companyId,t.importedAt)]);
+export const maintenanceRuns=sqliteTable('maintenance_runs',{
+ id:text('id').primaryKey(),startedAt:text('started_at').notNull(),completedAt:text('completed_at').notNull(),ordersDeleted:integer('orders_deleted').notNull(),eventsDeleted:integer('events_deleted').notNull(),policyVersion:text('policy_version').notNull()
+},t=>[index('idx_maintenance_completed').on(t.completedAt)]);

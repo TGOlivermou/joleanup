@@ -127,6 +127,13 @@
       "when": 1791819822784,
       "tag": "0017_naive_jane_foster",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1791827352543,
+      "tag": "0018_lean_darkstar",
+      "breakpoints": true
     }
   ]
 }

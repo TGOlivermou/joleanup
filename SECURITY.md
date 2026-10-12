@@ -34,4 +34,10 @@ Testes de validação, migrações, transações, contadores, leases e compilaç
 
 As consultas gerais de empresas devolvem CNPJ mascarado. CNPJ completo e dados fiscais completos só são carregados por ações explícitas de edição autorizadas no servidor e registradas no histórico. Inscrição estadual e endereço são ocultados na consulta fiscal comum. O nome comercial, a logo, a UF e os campos operacionais necessários permanecem visíveis. Não existe alegação de máscara normativa universal nem de anonimização: o dado original continua necessário para cadastro e futura emissão.
 
-A seleção do emissor permanece aberta; a guia Homologação oferece documentação e requisitos. Nenhum plano foi contratado e nenhum certificado ou token fiscal é coletado por esta preparação.
+O fluxo inicial usa emissão manual externa no Sebrae; a escolha da integração para emissão automática permanece aberta. Nenhum plano foi contratado e nenhum certificado ou token fiscal é coletado por esta preparação.
+
+## Homologação gratuita inicial
+
+O caminho inicial escolhido é o emissor gratuito do Sebrae com configuração e emissão externas. O JoleanUP lê o XML no navegador e recebe somente um resumo de teste. XML bruto, assinatura, certificado, endereço, telefone, nome e demais dados do comprador não são enviados nessa importação. Os resumos são separados por empresa, têm chave/protocolo mascarados, controle de duplicidade, limite de operações e auditoria transacional.
+
+O resumo aceita apenas ambiente 2, modelo 55 e campos consistentes com o emitente. A presença estrutural de assinatura e protocolo informado não autentica o XML, não equivale a validação XSD completa e não comprova autorização atual da SEFAZ. Todos os registros mantêm a verificação externa pendente. O XML original e o DANFE devem permanecer no arquivo do contribuinte/emissor; o JoleanUP ainda não fornece arquivo fiscal completo.

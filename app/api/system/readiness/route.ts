@@ -25,7 +25,7 @@ export async function GET(){
   {id:'fiscal',title:'Cadastro do emitente',status:fiscalMissing.length?'pending':'filled',detail:fiscalMissing.length?`${fiscalMissing.length} campos pendentes: ${fiscalMissing.join(', ')}.`:'Cadastro preenchido. Enquadramento tributário e credenciamento ainda precisam ser validados.'},
   {id:'label_test',title:'PDF de etiqueta no Sandbox',status:downloads[0].value?'tested':'pending',detail:downloads[0].value?`${downloads[0].value} pacote(s) com download registrado. O fluxo em produção ainda exige validação.`:'Nenhum download oficial registrado. O canal logístico de teste foi reportado como indisponível.'}
  ],blockers:[
-  {id:'fiscal_emitter',title:'Conectar emissor e certificado A1',detail:'Escolher a integração, validar o certificado e testar autorização, XML e DANFE em homologação.',priority:1},
+  {id:'fiscal_emitter',title:'Conectar emissor e certificado A1',detail:'Fluxo gratuito manual no Sebrae disponível. Configure o A1 no emissor, valide a autorização de teste e importe o resumo. A emissão automática e a confirmação independente seguem pendentes.',priority:1},
   {id:'tax_rules',title:'Completar regras fiscais por operação',detail:'Revisar classificação, CFOP, CSOSN/CST, alíquotas e IBS/CBS conforme o enquadramento. Nenhuma regra será inferida automaticamente.',priority:1},
   {id:'logistics',title:'Validar logística e etiqueta oficial',detail:'Resolver o canal do Sandbox e testar o fluxo completo. Repetir a validação antes de operar uma loja em produção.',priority:1},
   {id:'retention',title:'Comprovar retenção e descarte',detail:'Implantar rotina recorrente, mapear caches, exportações e backups e testar o descarte dos dados de compradores. A rotina completa ainda não está ativa.',priority:1},

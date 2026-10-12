@@ -74,3 +74,6 @@ export const securityAuditEvents=sqliteTable('security_audit_events',{
 export const operationRateLimits=sqliteTable('operation_rate_limits',{
  id:text('id').primaryKey(),windowStart:integer('window_start').notNull(),count:integer('count').notNull(),expiresAt:integer('expires_at').notNull()
 },t=>[index('idx_operation_rate_expiry').on(t.expiresAt)]);
+export const fiscalTestSummaries=sqliteTable('fiscal_test_summaries',{
+ id:text('id').primaryKey(),companyId:text('company_id').notNull().references(()=>companies.id),keyHash:text('key_hash').notNull(),keyMasked:text('key_masked').notNull(),number:integer('number').notNull(),series:integer('series').notNull(),issuedAt:text('issued_at').notNull(),totalCents:integer('total_cents').notNull(),protocolMasked:text('protocol_masked').notNull(),sourceHash:text('source_hash').notNull(),importedAt:text('imported_at').notNull()
+},t=>[uniqueIndex('uq_fiscal_test_company_key').on(t.companyId,t.keyHash),index('idx_fiscal_test_company_time').on(t.companyId,t.importedAt)]);

@@ -1,0 +1,22 @@
+import {getChatGPTUser} from '@/app/chatgpt-auth';
+import {getDb} from '@/db';
+import {fiscalCompanyProfiles as profiles} from '@/db/schema';
+import {eq} from 'drizzle-orm';
+import {activeCompany} from '@/lib/companies/server';
+import {json,sameOrigin} from '@/lib/shopee/server';
+import {readCredentialBody} from '@/lib/shopee/credential-input';
+import {profileInput,profilePending} from '@/lib/fiscal/input';
+export async function GET(){
+ const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);
+ const company=await activeCompany(user.userId),[profile]=await getDb().select().from(profiles).where(eq(profiles.companyId,company.id)).limit(1);
+ return json({companyId:company.id,profile:profile??null,pending:profilePending(profile??null,company.cnpj),environment:'homologation',emissionEnabled:false,certificateConfigured:false,emitterConnected:false});
+}
+export async function PUT(request:Request){
+ const user=await getChatGPTUser();if(!user)return json({error:'unauthorized'},401);if(!sameOrigin(request))return json({error:'invalid_origin'},403);
+ let body:Record<string,unknown>,input:ReturnType<typeof profileInput>;
+ try{body=await readCredentialBody(request) as Record<string,unknown>;input=profileInput(body)}catch(e){return json({error:e instanceof Error?e.message:'invalid_body'},400)}
+ const company=await activeCompany(user.userId);if(body.companyId!==company.id)return json({error:'company_changed'},409);
+ const values={...input,updatedAt:new Date().toISOString()};
+ await getDb().insert(profiles).values({companyId:company.id,...values}).onConflictDoUpdate({target:profiles.companyId,set:values});
+ return json({ok:true,pending:profilePending(input,company.cnpj),emissionEnabled:false});
+}

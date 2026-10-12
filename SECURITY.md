@@ -41,3 +41,9 @@ O fluxo inicial usa emissão manual externa no Sebrae; a escolha da integração
 O caminho inicial escolhido é o emissor gratuito do Sebrae com configuração e emissão externas. O JoleanUP lê o XML no navegador e recebe somente um resumo de teste. XML bruto, assinatura, certificado, endereço, telefone, nome e demais dados do comprador não são enviados nessa importação. Os resumos são separados por empresa, têm chave/protocolo mascarados, controle de duplicidade, limite de operações e auditoria transacional.
 
 O resumo aceita apenas ambiente 2, modelo 55 e campos consistentes com o emitente. A presença estrutural de assinatura e protocolo informado não autentica o XML, não equivale a validação XSD completa e não comprova autorização atual da SEFAZ. Todos os registros mantêm a verificação externa pendente. O XML original e o DANFE devem permanecer no arquivo do contribuinte/emissor; o JoleanUP ainda não fornece arquivo fiscal completo.
+
+## Comprovante de CNPJ
+
+PDFs originais com texto (até 2 MB e 5 páginas) são processados por PDF.js e worker hospedado no próprio Site, no navegador. O arquivo, texto integral, e-mail, telefone e quadro societário não são enviados ao servidor nem armazenados. A prévia mantém CNPJ mascarado e oculta endereço completo. Aplicar preenche um rascunho para revisão; somente o salvamento explícito usa as rotas existentes, com validação, escopo por empresa e auditoria. Importação fiscal exige correspondência ao CNPJ cadastrado, preserva campos não extraídos e não infere IE, CRT, código IBGE ou série. Leitura não comprova autenticidade ou situação atual da Receita e não inclui OCR. Nenhum arquivo é guardado em localStorage.
+
+O endpoint de homologação Sebrae documentado retornou 404 na revisão. O botão principal aponta para orientações oficiais, sem encaminhar testes para produção. Disponibilidade externa e teste real com A1 continuam pendentes.

@@ -21,3 +21,9 @@ export async function runRetention(){
  const pending=await db.prepare('SELECT (SELECT count(*) FROM shopee_orders WHERE create_time < ?) AS orders, (SELECT count(*) FROM shopee_push_events WHERE event_time < ?) + (SELECT count(*) FROM shopee_notifications WHERE event_time < ?) AS events').bind(cut.orderSeconds,cut.eventSeconds,cut.eventSeconds).first<{orders:number;events:number}>();
  return {ok:true,policyVersion:POLICY_VERSION,ordersDeleted,eventsDeleted,pending:pending??{orders:0,events:0},completedAt:new Date().toISOString(),backupVerified:false};
 }
+
+export async function retentionPreview(){
+ const cut=retentionCutoffs(),db=env.DB;if(!db)throw Error('storage_missing');
+ const pending=await db.prepare('SELECT (SELECT count(*) FROM shopee_orders WHERE create_time < ?) AS orders, (SELECT count(*) FROM shopee_push_events WHERE event_time < ?) + (SELECT count(*) FROM shopee_notifications WHERE event_time < ?) AS events').bind(cut.orderSeconds,cut.eventSeconds,cut.eventSeconds).first<{orders:number;events:number}>();
+ return {dryRun:true,policyVersion:POLICY_VERSION,activeDays:59,pending:pending??{orders:0,events:0},backupVerified:false};
+}

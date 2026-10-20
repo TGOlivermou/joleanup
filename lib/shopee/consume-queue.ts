@@ -13,7 +13,7 @@ type Event={fingerprint?:string;code?:number;entityType?:string;reference?:strin
 async function parseEvents(response:Response){
  const length=response.headers.get('content-length');if(length&&Number(length)>32768)throw Error();
  const reader=response.body?.getReader();if(!reader)throw Error();const chunks:Uint8Array[]=[];let size=0;
- try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>32768)throw Error();chunks.push(value)}const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length}return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)) as {events:Event[];keyConfigured:boolean;hasMore:boolean;lastTestPushAt?:string|null}}finally{void reader.cancel().catch(()=>{})}
+ try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>32768)throw Error();chunks.push(value)}const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length}return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)) as {events:Event[];keyConfigured:boolean;hasMore:boolean;lastTestPushAt?:string|null;lastVerifiedPush?:{code:number|null;receivedAt:string}|null}}finally{void reader.cancel().catch(()=>{})}
 }
 export async function consumeQueuedEvents(connections:{id:string;actorId:string;companyId:string|null;shopId:number}[]){
  const v=env as unknown as Record<string,string|undefined>,bridge=v.SHOPEE_WEBHOOK_BRIDGE_KEY;if(!bridge)return json({error:'receiver_not_configured'},503);
@@ -45,5 +45,6 @@ export async function consumeQueuedEvents(connections:{id:string;actorId:string;
   }
  }catch{return json({error:'event_processing_failed',processed},503)}
  if(acknowledged.length){try{const ack=await fetch(RECEIVER,{method:'POST',headers:{'Content-Type':'application/json','X-Jolean-Webhook-Bridge':bridge},body:JSON.stringify({ids:acknowledged}),redirect:'manual',signal:AbortSignal.timeout(20000)});if(ack.status!==204)throw Error()}catch{return json({processed,keyConfigured:data.keyConfigured,hasMore:data.hasMore,ackPending:true})}}
- return json({processed,keyConfigured:data.keyConfigured,hasMore:data.hasMore,ackPending:false,lastTestPushAt:data.lastTestPushAt??null});
+ const lastVerifiedPush=data.lastVerifiedPush&&Number.isFinite(Date.parse(data.lastVerifiedPush.receivedAt))&&(typeof data.lastVerifiedPush.code==='number'||data.lastVerifiedPush.code===null)?data.lastVerifiedPush:null;
+ return json({processed,keyConfigured:data.keyConfigured,hasMore:data.hasMore,ackPending:false,lastTestPushAt:data.lastTestPushAt??null,lastVerifiedPush});
 }

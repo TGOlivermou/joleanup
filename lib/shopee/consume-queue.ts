@@ -20,7 +20,7 @@ export async function consumeQueuedEvents(connections:{id:string;actorId:string;
  const db=getDb();if(!connections.length)return json({processed:0,keyConfigured:true,hasMore:false,ackPending:false});
  if(connections.some(c=>c.companyId!==primaryCompanyId(c.actorId))||new Set(connections.map(c=>c.shopId)).size!==connections.length)return json({error:'ambiguous_shop_context'},409);
  let data:Awaited<ReturnType<typeof parseEvents>>;
- try{const response=await fetch(RECEIVER,{headers:{'X-Jolean-Webhook-Bridge':bridge},redirect:'manual',signal:AbortSignal.timeout(6000)});if(!response.ok)return json({error:'receiver_unavailable',diagnostic:{stage:'queue_read',httpStatus:response.status}},502);data=await parseEvents(response);if(!Array.isArray(data.events)||data.events.length>20||typeof data.keyConfigured!=='boolean')throw Error()}catch{return json({error:'receiver_unavailable',diagnostic:{stage:'queue_read'}},502)}
+ try{const response=await fetch(RECEIVER,{headers:{'X-Jolean-Webhook-Bridge':bridge},redirect:'manual',signal:AbortSignal.timeout(20000)});if(!response.ok)return json({error:'receiver_unavailable',diagnostic:{stage:'queue_read',httpStatus:response.status}},502);data=await parseEvents(response);if(!Array.isArray(data.events)||data.events.length>20||typeof data.keyConfigured!=='boolean')throw Error()}catch{return json({error:'receiver_unavailable',diagnostic:{stage:'queue_read'}},502)}
  const acknowledged:string[]=[];let processed=0;
  try{
   for(const event of data.events){
@@ -44,6 +44,6 @@ export async function consumeQueuedEvents(connections:{id:string;actorId:string;
    ]);acknowledged.push(event.id);processed++;
   }
  }catch{return json({error:'event_processing_failed',processed},503)}
- if(acknowledged.length){try{const ack=await fetch(RECEIVER,{method:'POST',headers:{'Content-Type':'application/json','X-Jolean-Webhook-Bridge':bridge},body:JSON.stringify({ids:acknowledged}),redirect:'manual',signal:AbortSignal.timeout(6000)});if(ack.status!==204)throw Error()}catch{return json({processed,keyConfigured:data.keyConfigured,hasMore:data.hasMore,ackPending:true})}}
+ if(acknowledged.length){try{const ack=await fetch(RECEIVER,{method:'POST',headers:{'Content-Type':'application/json','X-Jolean-Webhook-Bridge':bridge},body:JSON.stringify({ids:acknowledged}),redirect:'manual',signal:AbortSignal.timeout(20000)});if(ack.status!==204)throw Error()}catch{return json({processed,keyConfigured:data.keyConfigured,hasMore:data.hasMore,ackPending:true})}}
  return json({processed,keyConfigured:data.keyConfigured,hasMore:data.hasMore,ackPending:false});
 }

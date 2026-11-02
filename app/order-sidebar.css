@@ -1,0 +1,15 @@
+.standard-side-content{display:contents}
+.orders-sidebar-mode{overflow:hidden;animation:sidebarMorph .46s cubic-bezier(.22,.8,.28,1)}
+.orders-side-content{display:flex;min-height:0;flex:1;flex-direction:column;animation:sidebarContentIn .42s .08s both}
+.orders-side-back{position:relative;display:flex;align-items:center;gap:11px;width:100%;margin:2px 0 18px;padding:12px;border:1px solid color-mix(in srgb,var(--brand) 55%,var(--border));border-radius:13px;background:linear-gradient(135deg,var(--brand),color-mix(in srgb,var(--brand) 62%,#7c3aed));color:#fff;text-align:left;box-shadow:0 12px 28px color-mix(in srgb,var(--brand) 22%,transparent);cursor:pointer;overflow:hidden}
+.orders-side-back:after{content:'';position:absolute;inset:-40% auto -40% -25%;width:42%;background:#fff2;transform:rotate(18deg);transition:transform .45s}
+.orders-side-back:hover:after{transform:translateX(320%) rotate(18deg)}
+.orders-side-back span{display:grid;gap:2px}.orders-side-back strong{font-size:12px}.orders-side-back small{font-size:9px;opacity:.78}
+.orders-side-title{display:grid;gap:4px;margin:0 8px 14px}.orders-side-title>span,.orders-side-exception>span{color:var(--brand);font-size:9px;font-weight:800;letter-spacing:.13em}.orders-side-title strong{font-size:17px}.orders-side-title small,.orders-side-exception>small{color:var(--muted);font-size:10px;line-height:1.45}
+.orders-side-content nav{display:grid;gap:4px}.orders-side-content nav button{position:relative}.orders-side-content nav button.active:before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--brand)}
+.orders-side-exception{display:grid;gap:7px;margin-top:18px;padding-top:15px;border-top:1px solid var(--border)}.orders-side-exception>span,.orders-side-exception>small{margin:0 9px}.orders-side-exception button{display:flex;align-items:center;gap:12px;width:100%;padding:10px 11px;border:1px solid #ef44442e;border-radius:9px;background:#ef44440b;color:#fca5a5;text-align:left;cursor:pointer}.orders-side-exception button.active{background:#ef44441c;box-shadow:inset 3px 0 #ef4444}.orders-side-exception .trail{margin-left:auto}
+.orders-side-open{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:10px;padding:11px;border:1px solid color-mix(in srgb,var(--brand) 45%,var(--border));border-radius:10px;background:var(--brand-soft);color:var(--brand);font-weight:750;cursor:pointer}
+@keyframes sidebarMorph{0%{transform:scaleX(1);opacity:1}38%{transform:scaleX(.86);opacity:.7}100%{transform:scaleX(1);opacity:1}}
+@keyframes sidebarContentIn{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.orders-sidebar-mode,.orders-side-content{animation:none}.orders-side-back:after{display:none}}
+.app-shell.light .orders-side-back{color:white}.app-shell.light .orders-side-exception button{color:#b42318}

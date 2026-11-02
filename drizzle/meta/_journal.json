@@ -141,6 +141,13 @@
       "when": 1791828659799,
       "tag": "0019_shiny_frightful_four",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1793631679280,
+      "tag": "0020_known_pete_wisdom",
+      "breakpoints": true
     }
   ]
 }

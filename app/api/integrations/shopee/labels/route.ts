@@ -3,7 +3,7 @@ import {limitOperation} from '@/lib/security/server';
 import {companyScope} from '@/lib/companies/server';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {getDb} from '@/db';
-import {shopeeConnections,shopeeOrders,shopeeShippingDocuments as documents,shopeeLabelOperations as operations} from '@/db/schema';
+import {shopeeConnections,shopeeOrders,shopeeShippingDocuments as documents,shopeeLabelOperations as operations,shopeeOrderWorkflows as workflows} from '@/db/schema';
 import {and,eq,lte,isNull} from 'drizzle-orm';
 import {config,json,sameOrigin} from '@/lib/shopee/server';
 import {ensureAccessToken,TokenRefreshError} from '@/lib/shopee/refresh';
@@ -27,7 +27,7 @@ export async function POST(request:Request){
   async function current(){return (await db.select().from(documents).where(key()).limit(1))[0]}
   if(action==='confirm'){
    const row=await current();if(!row||!row.downloadedAt||row.status!=='READY')return json({error:'download_required'},409);
-   await db.update(documents).set({printedAt:row.printedAt||new Date().toISOString()}).where(key());return json({confirmed:true});
+   const printedAt=row.printedAt||new Date().toISOString();await db.update(documents).set({printedAt}).where(key());const packageRows=await db.select({printedAt:documents.printedAt}).from(documents).where(and(eq(documents.connectionId,connection.id),eq(documents.orderSn,orderSn)));if(packageRows.length&&packageRows.every(d=>!!d.printedAt))await db.insert(workflows).values({connectionId:connection.id,orderSn,stage:'printed',fiscalStatus:'skipped_sandbox',shippingStatus:'document_printed',updatedAt:printedAt}).onConflictDoUpdate({target:[workflows.connectionId,workflows.orderSn],set:{stage:'printed',shippingStatus:'document_printed',updatedAt:printedAt}});return json({confirmed:true,workflowStage:packageRows.length&&packageRows.every(d=>!!d.printedAt)?'printed':'print'});
   }
   const c=await config(user.userId);if(!c.ready||c.partnerId!==connection.partnerId)return json({error:'server_configuration_pending'},503);
   const tokens=await ensureAccessToken(user.userId,connection.id,c);const credentials={partnerId:c.partnerId,secret:c.secret!,shopId,accessToken:tokens.access_token};

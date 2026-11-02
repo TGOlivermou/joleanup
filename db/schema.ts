@@ -56,6 +56,9 @@ export const shopeeShippingDocuments=sqliteTable('shopee_shipping_documents',{
 export const shopeeLabelOperations=sqliteTable('shopee_label_operations',{
  connectionId:text('connection_id').notNull(),orderSn:text('order_sn').notNull(),lockUntil:integer('lock_until').notNull().default(0),leaseId:text('lease_id')
 },t=>[primaryKey({columns:[t.connectionId,t.orderSn]}),foreignKey({columns:[t.connectionId,t.orderSn],foreignColumns:[shopeeOrders.connectionId,shopeeOrders.orderSn]})]);
+export const shopeeOrderWorkflows=sqliteTable('shopee_order_workflows',{
+ connectionId:text('connection_id').notNull(),orderSn:text('order_sn').notNull(),stage:text('stage').notNull().default('received'),fiscalStatus:text('fiscal_status').notNull().default('pending'),shippingStatus:text('shipping_status').notNull().default('pending'),updatedAt:text('updated_at').notNull()
+},t=>[primaryKey({columns:[t.connectionId,t.orderSn]}),foreignKey({columns:[t.connectionId,t.orderSn],foreignColumns:[shopeeOrders.connectionId,shopeeOrders.orderSn]})]);
 export const shopeeNotifications=sqliteTable('shopee_notifications',{
  id:text('id').primaryKey(),connectionId:text('connection_id').notNull().references(()=>shopeeConnections.id),code:integer('code').notNull(),entityType:text('entity_type').notNull(),reference:text('reference'),packageNumber:text('package_number'),itemId:integer('item_id'),modelId:integer('model_id'),status:text('status'),eventTime:integer('event_time').notNull(),receivedAt:text('received_at').notNull(),reviewedAt:text('reviewed_at')
 },t=>[index('idx_shopee_notifications_connection_time').on(t.connectionId,t.eventTime)]);

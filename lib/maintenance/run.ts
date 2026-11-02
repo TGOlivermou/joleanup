@@ -6,6 +6,7 @@ export async function runRetention(){
  const old=`(connection_id,order_sn) IN (${selected})`;
  const result=await db.batch([
  db.prepare(`DELETE FROM shopee_label_operations WHERE ${old}`).bind(cut.orderSeconds),
+ db.prepare(`DELETE FROM shopee_order_workflows WHERE ${old}`).bind(cut.orderSeconds),
  db.prepare(`DELETE FROM shopee_shipping_documents WHERE ${old}`).bind(cut.orderSeconds),
  db.prepare(`DELETE FROM shopee_order_items WHERE ${old}`).bind(cut.orderSeconds),
  db.prepare(`DELETE FROM shopee_orders WHERE ${old}`).bind(cut.orderSeconds),

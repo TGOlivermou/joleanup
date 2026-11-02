@@ -2,6 +2,7 @@
 import {useEffect,useState,useRef} from 'react';
 import './shopee.css';
 import './orders-flow.css';
+import './orders-flow-compact.css';
 import OrderPhoto from './order-photo';
 import {belongsToQueue} from '@/lib/shopee/order-queues';
 import OrderLabels,{type ShippingDocument} from './order-labels';

@@ -1,0 +1,30 @@
+.orders-flow{
+  gap:4px;
+  margin-bottom:14px;
+}
+.orders-flow button{
+  gap:6px;
+  padding:8px 7px;
+  border-radius:9px;
+}
+.orders-flow button:not(:last-child)::after{width:5px}
+.orders-flow button>span{
+  flex-basis:21px;
+  width:21px;
+  height:21px;
+  font-size:9px;
+}
+.orders-flow button strong{font-size:10px}
+.orders-flow button small{font-size:8px;margin-top:2px}
+@media(max-width:1100px){
+  .orders-flow{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .orders-flow{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    overflow:visible;
+    padding-bottom:0;
+  }
+  .orders-flow button{min-width:0}
+}

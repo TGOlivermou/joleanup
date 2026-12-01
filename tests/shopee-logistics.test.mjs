@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {packageList,chooseDocument,documentResult,taskStatus,trackingNumber,boundedBytes,isPdf,safeLogisticsCode} from '../lib/shopee/logistics.ts';
+import {packageList,chooseDocument,documentResult,taskStatus,trackingNumber,boundedBytes,isPdf,safeLogisticsCode,automaticShippingPayload} from '../lib/shopee/logistics.ts';
 const wrap=(row)=>({response:{result_list:[{order_sn:'ORDER1',package_number:'PKG1',...row}]}});
 test('package discovery isolates requested order and validates split packages',()=>{
  const wrapOrder=o=>({response:{order_list:[{order_sn:'ORDER1',order_status:'PROCESSED',...o}]}});
@@ -40,4 +40,14 @@ test('channels with early label support may be queried without an invented track
  for(const tracking_number of ['',undefined,null])assert.equal(optionalTrackingNumber({response:{tracking_number}}),null);
  assert.equal(optionalTrackingNumber({response:{tracking_number:'BR123'}}),'BR123');
  assert.throws(()=>optionalTrackingNumber({response:{tracking_number:'unsafe&token=secret'}}));
+});
+test('arranges parameter-free dropoff without guessing seller data',()=>{
+ assert.deepEqual(automaticShippingPayload({response:{info_needed:{dropoff:[]},dropoff:{branch_list:null}}},{order_sn:'ORDER1'}),{order_sn:'ORDER1',dropoff:{}});
+});
+test('selects the pickup address and recommended slot returned by Shopee',()=>{
+ const value={response:{info_needed:{pickup:['address_id','pickup_time_id']},pickup:{address_list:[{address_id:10,address_flag:['current_address'],time_slot_list:[{pickup_time_id:'A',flags:[]}]},{address_id:20,address_flag:['pickup_address'],time_slot_list:[{pickup_time_id:'B',flags:[]},{pickup_time_id:'C',flags:['recommended']}]}]}}};
+ assert.deepEqual(automaticShippingPayload(value,{order_sn:'ORDER1',package_number:'PKG1'}),{order_sn:'ORDER1',package_number:'PKG1',pickup:{address_id:20,pickup_time_id:'C'}});
+});
+test('does not guess free-form shipment information',()=>{
+ assert.throws(()=>automaticShippingPayload({response:{info_needed:{dropoff:['sender_real_name']},dropoff:{}}},{order_sn:'ORDER1'}),/shipment_choice_required/);
 });

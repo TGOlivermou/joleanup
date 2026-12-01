@@ -35,6 +35,30 @@ export function optionalTrackingNumber(value:unknown){
  if(n.length>128||!/^[A-Za-z0-9 _-]+$/.test(n))throw new LogisticsResponseError('unexpected_response');return n;
 }
 export function trackingNumber(value:unknown){const n=optionalTrackingNumber(value);if(!n)throw new LogisticsResponseError('tracking_not_ready');return n}
+type ShippingReference={order_sn:string;package_number?:string};
+function requiredFields(value:unknown,key:string){const info=obj(obj(obj(value).response).info_needed),fields=info[key];if(fields===undefined)return null;if(!Array.isArray(fields)||fields.some(v=>typeof v!=='string'))throw new LogisticsResponseError('unexpected_response');return fields as string[]}
+function preferred<T extends Record<string,unknown>>(items:T[],flag:string){return items.find(item=>Array.isArray(item.flags)&&item.flags.includes(flag))||items[0]}
+// Arrange only when every required value can be selected from Shopee's response.
+// Free-form sender or carrier data is never guessed.
+export function automaticShippingPayload(value:unknown,reference:ShippingReference){
+ const response=obj(obj(value).response),dropoff=requiredFields(value,'dropoff');
+ if(dropoff){
+  if(dropoff.some(field=>field!=='branch_id'))throw new LogisticsResponseError('shipment_choice_required');
+  const payload:Record<string,unknown>={};
+  if(dropoff.includes('branch_id')){const data=obj(response.dropoff),list=data.branch_list;if(!Array.isArray(list)||!list.length)throw new LogisticsResponseError('shipment_choice_required');const branch=preferred(list.map(obj),'recommended'),id=branch.branch_id;if(!Number.isSafeInteger(id)||Number(id)<=0)throw new LogisticsResponseError('unexpected_response');payload.branch_id=id}
+  return {...reference,dropoff:payload};
+ }
+ const pickup=requiredFields(value,'pickup');
+ if(pickup){
+  if(pickup.some(field=>!['address_id','pickup_time_id'].includes(field)))throw new LogisticsResponseError('shipment_choice_required');
+  const data=obj(response.pickup),addresses=data.address_list;if(!Array.isArray(addresses)||!addresses.length)throw new LogisticsResponseError('shipment_choice_required');
+  const candidates=addresses.map(obj),address=candidates.find(a=>Array.isArray(a.address_flag)&&a.address_flag.includes('pickup_address'))||candidates.find(a=>Array.isArray(a.address_flag)&&a.address_flag.includes('current_address'))||candidates[0];
+  const id=address.address_id;if(!Number.isSafeInteger(id)||Number(id)<=0)throw new LogisticsResponseError('unexpected_response');const payload:Record<string,unknown>={address_id:id};
+  if(pickup.includes('pickup_time_id')){const slots=address.time_slot_list;if(!Array.isArray(slots)||!slots.length)throw new LogisticsResponseError('shipment_choice_required');const slot=preferred(slots.map(obj),'recommended'),time=slot.pickup_time_id;if(typeof time!=='string'||!time||time.length>128)throw new LogisticsResponseError('unexpected_response');payload.pickup_time_id=time}
+  return {...reference,pickup:payload};
+ }
+ throw new LogisticsResponseError('shipment_choice_required');
+}
 // Labels can contain personal data: pass bytes to the browser without persisting the PDF.
 export async function boundedBytes(response:Response,maximum:number){
  const length=response.headers.get('content-length');if(length&&Number(length)>maximum){await response.body?.cancel();throw new LogisticsResponseError('document_too_large')}
